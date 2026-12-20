@@ -77,7 +77,7 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
 
   const deepText =
     insight.deep ||
-    `Karakter "${insight.char}" (${insight.pinyin}) terbentuk dari pola ${insight.parts
+    `Karakter "${insight.char}"${insight.pinyin ? ` (${insight.pinyin})` : ''} terbentuk dari pola ${insight.parts
       .map((p) => `${p.glyph} (${p.label})`)
       .join(' + ')}. Di Mandarin, komponen bisa berfungsi sebagai petunjuk gambar/makna atau penanda bunyi (phono-semantic).`;
 
