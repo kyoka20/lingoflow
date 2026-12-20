@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Point } from '../types';
-import { GPenIcon, GridIcon, PenIcon, TrashIcon, UndoIcon } from './Icons';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Course, Point, Question } from '../types';
+import { EyeIcon, GPenIcon, GridIcon, PenIcon, SpeakerIcon, TrashIcon, UndoIcon } from './Icons';
 import { renderInkStroke } from '../utils/drawStroke';
+import { speakAI } from '../utils/aiVoice';
 import { playTap } from '../utils/sfx';
 
 interface ColoredStroke {
@@ -13,29 +14,54 @@ interface ColoredStroke {
 interface FreeCanvasPanelProps {
   open: boolean;
   onCloseMobile: () => void;
+  course: Course;
+  reference?: Question;
 }
 
 const INK_COLORS = ['#0f172a', '#2563eb', '#e11d48'];
 
 /**
- * Right Side Panel: Free-draw scratchpad canvas with G-Pen auto-pressure toggle,
- * Quick Erase, Undo, 3 ink colors, optional guide grid, and normalized coordinates.
+ * Right Side Panel: Free-draw scratchpad canvas with an Interactive Pop-Out
+ * Character Card so the active glyph stays crisp & tappable for live tracing
+ * even when the background is blurred.
  */
-export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseMobile }) => {
+export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
+  open,
+  onCloseMobile,
+  course,
+  reference,
+}) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  const [size, setSize] = useState<{ w: number; h: number }>({ w: 260, h: 420 });
+  const [size, setSize] = useState<{ w: number; h: number }>({ w: 260, h: 360 });
   const [strokes, setStrokes] = useState<ColoredStroke[]>([]);
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [gpen, setGpen] = useState<boolean>(true);
+  const [traceEnabled, setTraceEnabled] = useState<boolean>(true);
+  const [selectedCharIdx, setSelectedCharIdx] = useState<number>(0);
 
   const drawingRef = useRef<boolean>(false);
   const pointerIdRef = useRef<number | null>(null);
   const activeStrokeRef = useRef<ColoredStroke | null>(null);
   const strokesRef = useRef<ColoredStroke[]>(strokes);
   strokesRef.current = strokes;
+
+  // Split CJK targets into individual tappable characters; keep English words intact
+  const refChars = useMemo<string[]>(() => {
+    if (!reference?.target) return [];
+    if (course.id === 'en') return [reference.target];
+    const chars = Array.from(reference.target).filter((c) => c.trim().length > 0);
+    return chars.length > 0 ? chars : [reference.target];
+  }, [reference?.target, course.id]);
+
+  // Reset selected char when question changes
+  useEffect(() => {
+    setSelectedCharIdx(0);
+  }, [reference?.id]);
+
+  const activeTraceGlyph = refChars[selectedCharIdx] || refChars[0] || '';
 
   useEffect(() => {
     const host = hostRef.current;
@@ -52,7 +78,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
     const ro = new ResizeObserver(measure);
     ro.observe(host);
     return () => ro.disconnect();
-  }, [open]);
+  }, [open, reference?.id]);
 
   const drawAll = useCallback(
     (w: number, h: number, list: ColoredStroke[], live: ColoredStroke | null) => {
@@ -90,10 +116,24 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
         ctx.restore();
       }
 
-      for (const s of list) renderInkStroke(ctx, s.points, w, h, 4.4, s.color, s.gpen);
-      if (live) renderInkStroke(ctx, live.points, w, h, 4.4, live.color, live.gpen);
+      // Interactive Pop-Out Trace Glyph centered in Free Canvas
+      if (traceEnabled && activeTraceGlyph) {
+        const minSide = Math.min(w, h);
+        const len = Math.max(1, Array.from(activeTraceGlyph).length);
+        const fontSize = len === 1 ? minSide * 0.68 : len <= 3 ? minSide * 0.36 : minSide * 0.2;
+        ctx.save();
+        ctx.fillStyle = 'rgba(37, 99, 235, 0.13)';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `700 ${fontSize}px ${course.fontFamily}`;
+        ctx.fillText(activeTraceGlyph, w / 2, h / 2 + fontSize * 0.04);
+        ctx.restore();
+      }
+
+      for (const s of list) renderInkStroke(ctx, s.points, w, h, 4.6, s.color, s.gpen);
+      if (live) renderInkStroke(ctx, live.points, w, h, 4.6, live.color, live.gpen);
     },
-    [showGrid]
+    [showGrid, traceEnabled, activeTraceGlyph, course.fontFamily]
   );
 
   useEffect(() => {
@@ -190,6 +230,61 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
             </div>
           </div>
 
+          {/* Interactive Pop-Out Character Card (stays crisp above blur!) */}
+          {reference && refChars.length > 0 && (
+            <div className="popout-char-card">
+              <div className="popout-chars" role="tablist" aria-label="Pilih huruf">
+                {refChars.map((ch, idx) => {
+                  const isActive = traceEnabled && idx === selectedCharIdx;
+                  return (
+                    <button
+                      key={`${ch}-${idx}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      className={`popout-glyph-btn ${isActive ? 'active' : ''}`}
+                      style={{ fontFamily: course.fontFamily }}
+                      onClick={() => {
+                        playTap();
+                        if (selectedCharIdx === idx && traceEnabled) {
+                          speakAI(ch, course.langCode, course.ttsCode, false);
+                        } else {
+                          setSelectedCharIdx(idx);
+                          setTraceEnabled(true);
+                          speakAI(ch, course.langCode, course.ttsCode, false);
+                        }
+                      }}
+                    >
+                      {ch}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="popout-meta">
+                <div className="popout-text">
+                  {reference.reading && <span className="popout-reading">{reference.reading}</span>}
+                  <span className="popout-meaning">{reference.meaning}</span>
+                </div>
+                <button
+                  type="button"
+                  className="mini-audio-btn"
+                  onClick={() =>
+                    speakAI(
+                      reference.speechText || reference.target,
+                      course.langCode,
+                      course.ttsCode,
+                      false
+                    )
+                  }
+                  aria-label="Putar suara"
+                >
+                  <SpeakerIcon size={15} />
+                </button>
+              </div>
+            </div>
+          )}
+
           <div className="free-canvas-host" ref={hostRef}>
             <canvas
               ref={canvasRef}
@@ -215,6 +310,19 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
               title="G-Pen"
             >
               <GPenIcon size={16} />
+            </button>
+            <button
+              type="button"
+              className={`tool-icon-btn ${traceEnabled ? 'active' : ''}`}
+              onClick={() => {
+                playTap();
+                setTraceEnabled((v) => !v);
+              }}
+              aria-label="Jiplak huruf"
+              aria-pressed={traceEnabled}
+              title="Jiplak huruf"
+            >
+              <EyeIcon off={!traceEnabled} size={16} />
             </button>
             <button
               type="button"

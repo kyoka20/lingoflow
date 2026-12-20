@@ -1320,6 +1320,88 @@ button:disabled {
   justify-content: center;
 }
 
+/* Interactive Pop-Out Character Card inside Free Canvas */
+.popout-char-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #ffffff, #f0f7ff);
+  border: 1.5px solid #bfdbfe;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.12);
+  flex-shrink: 0;
+}
+
+.popout-chars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.popout-glyph-btn {
+  min-width: 48px;
+  height: 48px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 2px solid var(--border);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.popout-glyph-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--blue);
+}
+
+.popout-glyph-btn.active {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.28);
+  transform: scale(1.04);
+}
+
+.popout-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.popout-text {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.popout-reading {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+
+.popout-meaning {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .right-panel-foot {
   display: flex;
   align-items: center;

@@ -514,6 +514,8 @@ export default function App() {
         onCloseMobile={() => {
           if (window.innerWidth < 960) setRightCanvasOpen(false);
         }}
+        course={course}
+        reference={lessonDone ? undefined : currentQuestion}
       />
     </div>
   );
