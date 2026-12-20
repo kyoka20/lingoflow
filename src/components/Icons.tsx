@@ -234,3 +234,12 @@ export const CloseIcon: React.FC<IconProps> = ({ size = 18 }) => (
     <line x1="6" y1="6" x2="18" y2="18" />
   </svg>
 );
+
+/** Thin circular borderline 'i' info icon */
+export const InfoCircleIcon: React.FC<IconProps> = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="9.5" />
+    <line x1="12" y1="11" x2="12" y2="16.5" />
+    <circle cx="12" cy="7.6" r="0.9" fill="currentColor" stroke="none" />
+  </svg>
+);

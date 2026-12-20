@@ -1576,6 +1576,62 @@ button:disabled {
   border: 1px solid #bbf7d0;
 }
 
+/* Thin circular borderline 'i' button next to yellow Hint / History */
+.info-circle-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 1.25px solid #cbd5e1;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.info-circle-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-soft);
+}
+
+.info-circle-btn.active {
+  border-color: var(--blue);
+  background: var(--blue);
+  color: #ffffff;
+}
+
+.insight-deep-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  animation: fadeSlideIn 0.16s ease;
+}
+
+.insight-deep-text {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: #1e3a8a;
+}
+
+.insight-ext-link {
+  align-self: flex-start;
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--blue);
+  text-decoration: none;
+}
+
+.insight-ext-link:hover {
+  text-decoration: underline;
+}
+
 .insight-section-label {
   font-size: 11px;
   font-weight: 800;

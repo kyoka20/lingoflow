@@ -4,7 +4,7 @@ import {
   HANZI_INSIGHTS,
   getHanziInsight,
 } from '../data/hanziInsights';
-import { CloseIcon, HistoryIcon, SpeakerIcon } from './Icons';
+import { CloseIcon, HistoryIcon, InfoCircleIcon, SpeakerIcon } from './Icons';
 import { speakAI } from '../utils/aiVoice';
 import { playTap } from '../utils/sfx';
 
@@ -20,7 +20,7 @@ function loadHistory(): string[] {
   } catch {
     // ignore
   }
-  return ['家', '大', '人'];
+  return ['家', '大', '百', '人'];
 }
 
 function saveHistory(list: string[]) {
@@ -36,6 +36,7 @@ interface HanziInsightModalProps {
   initialChars: string[];
   fallbackPinyin?: string;
   fallbackMeaning?: string;
+  defaultShowDeep?: boolean;
   onClose: () => void;
 }
 
@@ -44,23 +45,26 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
   initialChars,
   fallbackPinyin,
   fallbackMeaning,
+  defaultShowDeep = false,
   onClose,
 }) => {
   const [activeChar, setActiveChar] = useState<string>(initialChars[0] || '家');
   const [history, setHistory] = useState<string[]>(loadHistory);
   const [showHistoryTab, setShowHistoryTab] = useState<boolean>(false);
+  const [showDeep, setShowDeep] = useState<boolean>(defaultShowDeep);
 
   useEffect(() => {
     if (!open) return;
     const first = initialChars[0] || '家';
     setActiveChar(first);
     setShowHistoryTab(false);
+    setShowDeep(defaultShowDeep);
     setHistory((prev) => {
       const next = [first, ...prev.filter((c) => c !== first)].slice(0, 14);
       saveHistory(next);
       return next;
     });
-  }, [open, initialChars]);
+  }, [open, initialChars, defaultShowDeep]);
 
   if (!open) return null;
 
@@ -70,6 +74,12 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
     isInitial ? fallbackPinyin : undefined,
     isInitial ? fallbackMeaning : undefined
   );
+
+  const deepText =
+    insight.deep ||
+    `Karakter "${insight.char}" (${insight.pinyin}) terbentuk dari pola ${insight.parts
+      .map((p) => `${p.glyph} (${p.label})`)
+      .join(' + ')}. Di Mandarin, komponen bisa berfungsi sebagai petunjuk gambar/makna atau penanda bunyi (phono-semantic).`;
 
   const openChar = (ch: string) => {
     playTap();
@@ -84,7 +94,13 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
   };
 
   return (
-    <div className="insight-overlay" onClick={onClose} role="dialog" aria-modal="true" aria-label="Bedah Makna Hanzi">
+    <div
+      className="insight-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Bedah Makna Hanzi"
+    >
       <div className="insight-modal" onClick={(e) => e.stopPropagation()}>
         <div className="insight-top">
           <div className="insight-tabs">
@@ -109,6 +125,24 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
             >
               <HistoryIcon size={14} />
               <span>History</span>
+            </button>
+            <button
+              type="button"
+              className={`info-circle-btn ${showDeep && !showHistoryTab ? 'active' : ''}`}
+              onClick={() => {
+                playTap();
+                if (showHistoryTab) {
+                  setShowHistoryTab(false);
+                  setShowDeep(true);
+                } else {
+                  setShowDeep((v) => !v);
+                }
+              }}
+              aria-label="Penjelasan lebih lengkap"
+              aria-pressed={showDeep && !showHistoryTab}
+              title="Kenapa bentuknya begini?"
+            >
+              <InfoCircleIcon size={17} />
             </button>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Tutup">
@@ -162,7 +196,6 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
           </div>
         ) : (
           <div className="insight-body">
-            {/* Hero character + pronunciation */}
             <div className="insight-hero">
               <div className="insight-glyph">{insight.char}</div>
               <div className="insight-hero-info">
@@ -179,7 +212,6 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
               </button>
             </div>
 
-            {/* Component Formula */}
             <div className="insight-formula">
               {insight.parts.map((p, idx) => (
                 <React.Fragment key={`${p.glyph}-${idx}`}>
@@ -192,10 +224,22 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
               ))}
             </div>
 
-            {/* Concise Meaning Logic */}
             <div className="insight-logic">{insight.logic}</div>
 
-            {/* Similar / Look-Alike Hanzi */}
+            {showDeep && (
+              <div className="insight-deep-box">
+                <div className="insight-deep-text">{deepText}</div>
+                <a
+                  className="insight-ext-link"
+                  href={`https://en.wiktionary.org/wiki/${encodeURIComponent(insight.char)}#Chinese`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Detail kamus ↗
+                </a>
+              </div>
+            )}
+
             {insight.similar.length > 0 && (
               <div className="insight-similar">
                 <div className="insight-section-label">Mirip & Pembedanya</div>

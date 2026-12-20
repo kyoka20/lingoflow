@@ -4,7 +4,7 @@ import { GLYPH_READINGS } from '../data/curriculum';
 import { WritingCanvas, WritingGridMode } from './WritingCanvas';
 import { StrokeAnimator, isHanziChar } from './StrokeAnimator';
 import { HanziInsightModal } from './HanziInsightModal';
-import { HistoryIcon, LightbulbIcon, MicIcon, PlayStrokeIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
+import { InfoCircleIcon, LightbulbIcon, MicIcon, PlayStrokeIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
 import {
   isSpeechRecognitionSupported,
   listenPronunciation,
@@ -49,6 +49,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
   const [hintLevel, setHintLevel] = useState<number>(0); // 0..3 progressive hint
   const [animateStroke, setAnimateStroke] = useState<boolean>(false);
   const [insightOpen, setInsightOpen] = useState<boolean>(false);
+  const [insightDeepDefault, setInsightDeepDefault] = useState<boolean>(false);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [isListeningMic, setIsListeningMic] = useState<boolean>(false);
   const [micMatch, setMicMatch] = useState<'idle' | 'ok' | 'miss'>('idle');
@@ -255,28 +256,42 @@ export const LessonStage: React.FC<LessonStageProps> = ({
   const hasHanzi = course.id === 'zh' && hanziChars.length > 0;
   const canAnimateStroke = isWriting && hanziChars.length > 0;
 
-  const openHanziInsight = () => {
+  const openHanziInsight = (withDeep = false) => {
     if (!hasHanzi) return;
     playTap();
+    setInsightDeepDefault(withDeep);
     setInsightOpen(true);
   };
 
   const renderHintButton = () => (
-    <button
-      type="button"
-      className={`audio-btn hint-btn ${hintLevel > 0 ? 'lit' : ''}`}
-      onClick={handleHintClick}
-      disabled={hintLevel >= maxHint || status !== 'idle'}
-      aria-label="Hint"
-      title="Hint"
-    >
-      <LightbulbIcon size={16} lit={hintLevel > 0} />
-      <span className="hint-dots" aria-hidden="true">
-        {Array.from({ length: maxHint }).map((_, i) => (
-          <span key={i} className={`hint-dot ${i < hintLevel ? 'on' : ''}`} />
-        ))}
-      </span>
-    </button>
+    <>
+      <button
+        type="button"
+        className={`audio-btn hint-btn ${hintLevel > 0 ? 'lit' : ''}`}
+        onClick={handleHintClick}
+        disabled={hintLevel >= maxHint || status !== 'idle'}
+        aria-label="Hint"
+        title="Hint"
+      >
+        <LightbulbIcon size={16} lit={hintLevel > 0} />
+        <span className="hint-dots" aria-hidden="true">
+          {Array.from({ length: maxHint }).map((_, i) => (
+            <span key={i} className={`hint-dot ${i < hintLevel ? 'on' : ''}`} />
+          ))}
+        </span>
+      </button>
+      {hasHanzi && (
+        <button
+          type="button"
+          className="info-circle-btn"
+          onClick={() => openHanziInsight(true)}
+          aria-label="Info makna Hanzi"
+          title="Kenapa bentuknya begini?"
+        >
+          <InfoCircleIcon size={17} />
+        </button>
+      )}
+    </>
   );
 
   const renderHintTray = () => {
@@ -327,7 +342,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                   className={`study-glyph ${hasHanzi ? 'clickable-hanzi' : ''}`}
                   style={{ fontFamily: course.fontFamily }}
                   dir={course.rtl ? 'rtl' : 'ltr'}
-                  onClick={hasHanzi ? openHanziInsight : undefined}
+                  onClick={hasHanzi ? () => openHanziInsight(false) : undefined}
                   title={hasHanzi ? 'Makna & Hanzi mirip' : undefined}
                 >
                   {question.target}
@@ -451,7 +466,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                     className={`prompt-glyph ${hasHanzi ? 'clickable-hanzi' : ''}`}
                     style={{ fontFamily: course.fontFamily }}
                     dir={course.rtl ? 'rtl' : 'ltr'}
-                    onClick={hasHanzi ? openHanziInsight : undefined}
+                    onClick={hasHanzi ? () => openHanziInsight(false) : undefined}
                     title={hasHanzi ? 'Makna & Hanzi mirip' : undefined}
                   >
                     {question.target}
@@ -466,18 +481,6 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                     >
                       <SpeakerIcon size={16} active={isSpeaking} />
                     </button>
-                    {hasHanzi && (
-                      <button
-                        type="button"
-                        className="audio-btn insight-trigger-btn"
-                        onClick={openHanziInsight}
-                        aria-label="Makna & History Hanzi"
-                        title="Makna & History"
-                      >
-                        <HistoryIcon size={15} />
-                        <span>Makna</span>
-                      </button>
-                    )}
                     {renderHintButton()}
                   </div>
                   {renderHintTray()}
@@ -634,6 +637,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
         initialChars={hanziChars}
         fallbackPinyin={question.reading}
         fallbackMeaning={question.meaning}
+        defaultShowDeep={insightDeepDefault}
         onClose={() => setInsightOpen(false)}
       />
     </div>

@@ -17,6 +17,8 @@ export interface HanziInsight {
   parts: HanziPart[];
   /** Concise, punchy meaning logic (not long history) */
   logic: string;
+  /** Deeper "why is it built like this?" explanation shown when clicking the (i) icon */
+  deep?: string;
   similar: SimilarHanzi[];
 }
 
@@ -42,6 +44,7 @@ export const HANZI_INSIGHTS: Record<string, HanziInsight> = {
       { glyph: '一', label: 'Tangan terentang' },
     ],
     logic: 'Seperti orang (人) merentangkan kedua tangan selebar mungkin untuk menunjukkan sesuatu yang besar.',
+    deep: 'Perhatikan keluarga huruf dari siluet manusia: 人 (berdiri biasa) → rentangkan tangan jadi 大 (besar) → tambah garis di atas kepala jadi 天 (langit) → tambah titik ekstra di bawah jadi 太 (kelewat besar = sangat/terlalu). Hafal 1 pola, langsung paham 4 huruf!',
     similar: [
       { char: '人', pinyin: 'rén', meaning: 'Orang', diff: 'Tanpa garis datar tangan' },
       { char: '天', pinyin: 'tiān', meaning: 'Langit / Hari', diff: '+ 1 garis di atas kepala' },
@@ -88,6 +91,7 @@ export const HANZI_INSIGHTS: Record<string, HanziInsight> = {
       { glyph: '豕', label: 'Ternak (babi)' },
     ],
     logic: 'Atap (宀) yang menaungi sumber pangan/ternak (豕) di bawahnya = tempat menetap & keluarga.',
+    deep: 'Kenapa ternak (豕) ada di bawah atap (宀)? Dulu, punya atap sekaligus ternak peliharaan berarti keluarga sudah menetap stabil dan tercukupi pangannya (bukan pengembara). Karena itu gabungan "atap + ternak" langsung melambangkan rumah & keluarga.',
     similar: [
       { char: '安', pinyin: 'ān', meaning: 'Aman / Tenang', diff: 'Atap 宀 + perempuan 女' },
       { char: '字', pinyin: 'zì', meaning: 'Huruf', diff: 'Atap 宀 + anak 子' },
@@ -103,6 +107,7 @@ export const HANZI_INSIGHTS: Record<string, HanziInsight> = {
       { glyph: '子', label: 'Anak' },
     ],
     logic: 'Perempuan/ibu (女) bersama anak (子) melambangkan keharmonisan, kasih, dan hal yang baik.',
+    deep: 'Gabungan ini memakai sistem "Gabung Makna" (Ideogram): melihat ibu (女) menggendong anaknya (子) dianggap gambaran paling universal dari rasa aman, kasih sayang, dan sesuatu yang baik (好).',
     similar: [
       { char: '你', pinyin: 'nǐ', meaning: 'Kamu', diff: 'Radikal orang 亻 di kiri' },
       { char: '她', pinyin: 'tā', meaning: 'Dia (pr)', diff: 'Sama-sama radikal 女 di kiri' },
@@ -309,9 +314,10 @@ export const HANZI_INSIGHTS: Record<string, HanziInsight> = {
     meaning: 'Minum',
     parts: [
       { glyph: '口', label: 'Mulut' },
-      { glyph: '曷', label: 'Rasa haus' },
+      { glyph: '曷', label: 'Penanda bunyi' },
     ],
     logic: 'Radikal mulut (口) di kiri menandakan aktivitas minum.',
+    deep: 'Pola cerdas "Kiri = Kategori, Kanan = Bunyi": bandingkan 喝 (minum, kiri pakai mulut 口) dengan 渴 (haus, kiri pakai tetes air 氵). Kanan sama persis, beda radikal kiri langsung mengubah artinya!',
     similar: [
       { char: '渴', pinyin: 'kě', meaning: 'Haus', diff: 'Kiri pakai air 氵, bukan mulut 口' },
       { char: '吃', pinyin: 'chī', meaning: 'Makan', diff: 'Sama-sama radikal 口 di kiri' },
@@ -357,9 +363,10 @@ export const HANZI_INSIGHTS: Record<string, HanziInsight> = {
     meaning: 'Ratus (100)',
     parts: [
       { glyph: '一', label: 'Satu' },
-      { glyph: '白', label: 'Putih (bunyi bái → bǎi)' },
+      { glyph: '白', label: 'Penanda bunyi "bai"' },
     ],
     logic: 'Satu (一) di atas 白 (bái) sebagai penanda bunyi bǎi = seratus.',
+    deep: 'Kenapa ada 白 (putih)? Bukan karena warna putih! Di Mandarin ada sistem "Pinjam Bunyi" (Phono-Semantic): bunyi 白 (bái) hampir sama dengan 100 (bǎi). Jadi 白 dipakai murni sebagai kode cara baca, lalu ditambah garis 一 di atasnya untuk membedakannya menjadi angka 100.',
     similar: [
       { char: '白', pinyin: 'bái', meaning: 'Putih', diff: 'Tanpa garis datar di atas' },
       { char: '日', pinyin: 'rì', meaning: 'Matahari', diff: 'Tanpa garis & titik di atas' },
@@ -374,6 +381,7 @@ export const HANZI_INSIGHTS: Record<string, HanziInsight> = {
       { glyph: '十', label: 'Sepuluh' },
     ],
     logic: 'Angka sepuluh (十) diberi topi miring di atas = naik kelipatan menjadi seribu.',
+    deep: 'Asalnya adalah karakter 人 (orang, penanda bunyi kuno) yang digabung dengan 一 (satu) untuk menandai 1.000. Lama-lama bentuknya menyederhana menjadi 十 + garis miring di atas — sangat mudah diingat sebagai "10 yang diberi mahkota = 1.000".',
     similar: [
       { char: '十', pinyin: 'shí', meaning: 'Sepuluh', diff: 'Tanpa topi miring di atas' },
       { char: '干', pinyin: 'gān', meaning: 'Kering', diff: 'Garis atas datar, bukan miring' },
