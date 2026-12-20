@@ -56,8 +56,10 @@ export interface Point {
   /** Normalized 0..1 relative to canvas width/height */
   x: number;
   y: number;
-  /** Timestamp ms for velocity-based calligraphy width */
+  /** Timestamp ms for velocity-based auto pressure */
   t: number;
+  /** Hardware stylus pressure 0..1 when available */
+  p?: number;
 }
 
 export type Stroke = Point[];

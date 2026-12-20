@@ -1,7 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Stroke } from '../types';
-import { EyeIcon, TrashIcon, UndoIcon } from './Icons';
+import { EyeIcon, GPenIcon, TrashIcon, UndoIcon } from './Icons';
+import { renderInkStroke } from '../utils/drawStroke';
 import { playTap } from '../utils/sfx';
+
+const GPEN_KEY = 'lingoflow_gpen';
+
+function loadGpen(): boolean {
+  try {
+    const v = localStorage.getItem(GPEN_KEY);
+    return v === null ? true : v === '1';
+  } catch {
+    return true;
+  }
+}
 
 export type WritingGridMode = 1 | 6 | 9;
 
@@ -25,6 +37,7 @@ interface CellCanvasProps {
   fontFamily: string;
   strokes: Stroke[];
   showGhost: boolean;
+  gpen: boolean;
   disabled: boolean;
   status: 'idle' | 'correct' | 'wrong';
   active: boolean;
@@ -40,6 +53,7 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
   fontFamily,
   strokes,
   showGhost,
+  gpen,
   disabled,
   status,
   active,
@@ -111,40 +125,10 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
         status === 'correct' ? '#10b981' : status === 'wrong' ? '#ef4444' : '#0f172a';
       const baseWidth = Math.max(2.6, Math.min(10.5, s * 0.036));
 
-      const drawSingle = (stroke: Stroke) => {
-        if (!stroke.length) return;
-        ctx.save();
-        ctx.strokeStyle = inkColor;
-        ctx.fillStyle = inkColor;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = baseWidth;
-
-        if (stroke.length === 1) {
-          ctx.beginPath();
-          ctx.arc(stroke[0].x * s, stroke[0].y * s, baseWidth * 0.52, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          return;
-        }
-
-        ctx.beginPath();
-        ctx.moveTo(stroke[0].x * s, stroke[0].y * s);
-        for (let i = 1; i < stroke.length - 1; i++) {
-          const p0 = stroke[i];
-          const p1 = stroke[i + 1];
-          ctx.quadraticCurveTo(p0.x * s, p0.y * s, ((p0.x + p1.x) * 0.5) * s, ((p0.y + p1.y) * 0.5) * s);
-        }
-        const last = stroke[stroke.length - 1];
-        ctx.lineTo(last.x * s, last.y * s);
-        ctx.stroke();
-        ctx.restore();
-      };
-
-      for (const st of list) drawSingle(st);
-      if (live && live.length > 0) drawSingle(live);
+      for (const st of list) renderInkStroke(ctx, st, s, s, baseWidth, inkColor, gpen);
+      if (live && live.length > 0) renderInkStroke(ctx, live, s, s, baseWidth, inkColor, gpen);
     },
-    [fontFamily, ghostAlpha, status, target]
+    [fontFamily, ghostAlpha, gpen, status, target]
   );
 
   useEffect(() => {
@@ -157,6 +141,7 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
       x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
       y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
       t: performance.now(),
+      p: e.pointerType === 'pen' ? e.pressure : undefined,
     };
   };
 
@@ -234,7 +219,21 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [cellSize, setCellSize] = useState<number>(110);
   const [showGhost, setShowGhost] = useState<boolean>(true);
+  const [gpen, setGpen] = useState<boolean>(loadGpen);
   const [activeCell, setActiveCell] = useState<number>(0);
+
+  const toggleGpen = () => {
+    playTap();
+    setGpen((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem(GPEN_KEY, next ? '1' : '0');
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
 
   const cols = gridMode === 1 ? 1 : 3;
   const rows = gridMode === 1 ? 1 : gridMode === 6 ? 2 : 3;
@@ -319,6 +318,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
               fontFamily={fontFamily}
               strokes={cells[i] || []}
               showGhost={showGhost}
+              gpen={gpen}
               disabled={disabled}
               status={status}
               active={activeCell === i}
@@ -348,6 +348,16 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
           ))}
         </div>
 
+        <button
+          type="button"
+          className={`tool-icon-btn ${gpen ? 'active' : ''}`}
+          onClick={toggleGpen}
+          aria-label="G-Pen"
+          aria-pressed={gpen}
+          title="G-Pen"
+        >
+          <GPenIcon size={17} />
+        </button>
         <button
           type="button"
           className={`tool-icon-btn ${showGhost ? 'active' : ''}`}

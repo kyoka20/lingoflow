@@ -1,10 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { GridIcon, PenIcon, TrashIcon, UndoIcon } from './Icons';
+import { Point } from '../types';
+import { GPenIcon, GridIcon, PenIcon, TrashIcon, UndoIcon } from './Icons';
+import { renderInkStroke } from '../utils/drawStroke';
 import { playTap } from '../utils/sfx';
 
 interface ColoredStroke {
   color: string;
-  points: { x: number; y: number }[];
+  gpen: boolean;
+  points: Point[];
 }
 
 interface FreeCanvasPanelProps {
@@ -15,9 +18,8 @@ interface FreeCanvasPanelProps {
 const INK_COLORS = ['#0f172a', '#2563eb', '#e11d48'];
 
 /**
- * Right Side Panel: Free-draw scratchpad canvas with Quick Erase, Undo,
- * 3 ink colors, optional guide grid, and normalized coordinates so strokes
- * survive panel resize/toggle cleanly on both desktop and mobile touch.
+ * Right Side Panel: Free-draw scratchpad canvas with G-Pen auto-pressure toggle,
+ * Quick Erase, Undo, 3 ink colors, optional guide grid, and normalized coordinates.
  */
 export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseMobile }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -27,6 +29,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
   const [strokes, setStrokes] = useState<ColoredStroke[]>([]);
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
+  const [gpen, setGpen] = useState<boolean>(true);
 
   const drawingRef = useRef<boolean>(false);
   const pointerIdRef = useRef<number | null>(null);
@@ -87,39 +90,8 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
         ctx.restore();
       }
 
-      const drawStroke = (s: ColoredStroke) => {
-        const pts = s.points;
-        if (!pts.length) return;
-        ctx.save();
-        ctx.strokeStyle = s.color;
-        ctx.fillStyle = s.color;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.lineWidth = 4.2;
-
-        if (pts.length === 1) {
-          ctx.beginPath();
-          ctx.arc(pts[0].x * w, pts[0].y * h, 2.4, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.restore();
-          return;
-        }
-
-        ctx.beginPath();
-        ctx.moveTo(pts[0].x * w, pts[0].y * h);
-        for (let i = 1; i < pts.length - 1; i++) {
-          const p0 = pts[i];
-          const p1 = pts[i + 1];
-          ctx.quadraticCurveTo(p0.x * w, p0.y * h, ((p0.x + p1.x) * 0.5) * w, ((p0.y + p1.y) * 0.5) * h);
-        }
-        const last = pts[pts.length - 1];
-        ctx.lineTo(last.x * w, last.y * h);
-        ctx.stroke();
-        ctx.restore();
-      };
-
-      for (const s of list) drawStroke(s);
-      if (live) drawStroke(live);
+      for (const s of list) renderInkStroke(ctx, s.points, w, h, 4.4, s.color, s.gpen);
+      if (live) renderInkStroke(ctx, live.points, w, h, 4.4, live.color, live.gpen);
     },
     [showGrid]
   );
@@ -128,11 +100,13 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
     drawAll(size.w, size.h, strokes, drawingRef.current ? activeStrokeRef.current : null);
   }, [size, strokes, drawAll]);
 
-  const getPt = (e: React.PointerEvent<HTMLCanvasElement>) => {
+  const getPt = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
     const rect = e.currentTarget.getBoundingClientRect();
     return {
       x: Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)),
       y: Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height)),
+      t: performance.now(),
+      p: e.pointerType === 'pen' ? e.pressure : undefined,
     };
   };
 
@@ -143,7 +117,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
     e.currentTarget.setPointerCapture(e.pointerId);
     pointerIdRef.current = e.pointerId;
     drawingRef.current = true;
-    activeStrokeRef.current = { color: inkColor, points: [getPt(e)] };
+    activeStrokeRef.current = { color: inkColor, gpen, points: [getPt(e)] };
     drawAll(size.w, size.h, strokesRef.current, activeStrokeRef.current);
   };
 
@@ -229,6 +203,19 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({ open, onCloseM
           </div>
 
           <div className="right-panel-foot">
+            <button
+              type="button"
+              className={`tool-icon-btn ${gpen ? 'active' : ''}`}
+              onClick={() => {
+                playTap();
+                setGpen((v) => !v);
+              }}
+              aria-label="G-Pen"
+              aria-pressed={gpen}
+              title="G-Pen"
+            >
+              <GPenIcon size={16} />
+            </button>
             <button
               type="button"
               className={`tool-icon-btn ${showGrid ? 'active' : ''}`}
