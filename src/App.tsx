@@ -3,7 +3,14 @@ import { CourseId, Lesson, ProgressState, Question } from './types';
 import { COURSES, findCourse } from './data/curriculum';
 import { Sidebar } from './components/Sidebar';
 import { LessonStage } from './components/LessonStage';
-import { BoltIcon, FlameIcon, SidebarToggleIcon, VolumeMuteIcon } from './components/Icons';
+import { FreeCanvasPanel } from './components/FreeCanvasPanel';
+import {
+  BoltIcon,
+  FlameIcon,
+  RightCanvasToggleIcon,
+  SidebarToggleIcon,
+  VolumeMuteIcon,
+} from './components/Icons';
 import { playComplete, playTap, setSfxMuted } from './utils/sfx';
 import { stopSpeaking } from './utils/aiVoice';
 
@@ -11,6 +18,26 @@ const STORAGE_KEY = 'lingoflow_progress_v1';
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+/** Shuffle options/tiles inside every question, and vary question order for non-linear lessons */
+function buildDynamicQuestions(questions: Question[], shuffleOrder: boolean, maxCount?: number): Question[] {
+  const ordered = shuffleOrder ? shuffle(questions) : [...questions];
+  const sliced = maxCount ? ordered.slice(0, maxCount) : ordered;
+  return sliced.map((q) => ({
+    ...q,
+    options: q.options ? shuffle(q.options) : undefined,
+    tiles: q.tiles ? shuffle(q.tiles) : undefined,
+  }));
 }
 
 function loadProgress(): ProgressState {
@@ -45,15 +72,20 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 960 : true
   );
+  const [rightCanvasOpen, setRightCanvasOpen] = useState<boolean>(false);
   const [progress, setProgress] = useState<ProgressState>(loadProgress);
 
   const course = useMemo(() => findCourse(courseId), [courseId]);
-  const allLessons = useMemo(
-    () => course.units.flatMap((u) => u.lessons),
-    [course]
+  const allLessons = useMemo(() => course.units.flatMap((u) => u.lessons), [course]);
+  const allCourseQuestions = useMemo(
+    () => allLessons.flatMap((l) => l.questions),
+    [allLessons]
   );
 
-  const [activeLessonId, setActiveLessonId] = useState<string>(() => COURSES[0].units[0].lessons[0].id);
+  const [activeLessonId, setActiveLessonId] = useState<string>(
+    () => COURSES[0].units[0].lessons[0].id
+  );
+  const [sessionSeed, setSessionSeed] = useState<number>(1);
   const [qIndex, setQIndex] = useState<number>(0);
   const [sessionScores, setSessionScores] = useState<number[]>([]);
   const [lessonDone, setLessonDone] = useState<boolean>(false);
@@ -70,11 +102,10 @@ export default function App() {
 
   // Weak items in active course for smart SRS review
   const weakQuestions = useMemo<Question[]>(() => {
-    const allQ = allLessons.flatMap((l) => l.questions);
-    return allQ.filter((q) => (progress.weakItems[q.id] || 0) > 0);
-  }, [allLessons, progress.weakItems]);
+    return allCourseQuestions.filter((q) => (progress.weakItems[q.id] || 0) > 0);
+  }, [allCourseQuestions, progress.weakItems]);
 
-  const activeLesson: Lesson = useMemo(() => {
+  const activeLessonMeta: Lesson = useMemo(() => {
     if (activeLessonId === '__review__' && weakQuestions.length > 0) {
       return {
         id: '__review__',
@@ -83,14 +114,39 @@ export default function App() {
         questions: weakQuestions,
       };
     }
+    if (activeLessonId === '__mix__') {
+      return {
+        id: '__mix__',
+        title: 'Mix Acak',
+        badge: 'mixed',
+        questions: allCourseQuestions,
+      };
+    }
     return allLessons.find((l) => l.id === activeLessonId) || allLessons[0];
-  }, [activeLessonId, allLessons, weakQuestions]);
+  }, [activeLessonId, allLessons, allCourseQuestions, weakQuestions]);
 
-  const currentQuestion = activeLesson.questions[qIndex] || activeLesson.questions[0];
+  // Dynamically build anti-monotonous question list per session
+  const sessionQuestions = useMemo<Question[]>(() => {
+    if (activeLessonMeta.id === '__mix__') {
+      return buildDynamicQuestions(allCourseQuestions, true, 8);
+    }
+    if (activeLessonMeta.id === '__review__') {
+      return buildDynamicQuestions(weakQuestions, true);
+    }
+    // Keep strictly linear order only for pure intro writing lessons on first pass
+    const isIntroWriting = activeLessonMeta.badge === 'writing';
+    const shouldShuffle = !isIntroWriting || sessionSeed > 1;
+    const cap = activeLessonMeta.questions.length > 8 ? 8 : undefined;
+    return buildDynamicQuestions(activeLessonMeta.questions, shouldShuffle, cap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLessonMeta.id, courseId, sessionSeed]);
+
+  const currentQuestion = sessionQuestions[qIndex] || sessionQuestions[0];
 
   const resetSession = (lessonId: string) => {
     stopSpeaking();
     setActiveLessonId(lessonId);
+    setSessionSeed((s) => s + 1);
     setQIndex(0);
     setSessionScores([]);
     setLessonDone(false);
@@ -136,25 +192,26 @@ export default function App() {
   const handleNext = () => {
     playTap();
     stopSpeaking();
-    if (qIndex + 1 < activeLesson.questions.length) {
+    if (qIndex + 1 < sessionQuestions.length) {
       setQIndex((i) => i + 1);
       return;
     }
 
-    // Lesson complete
     const avg = sessionScores.length
       ? Math.round(sessionScores.reduce((a, b) => a + b, 0) / sessionScores.length)
       : 100;
 
-    if (activeLesson.id !== '__review__') {
+    if (activeLessonMeta.id !== '__review__' && activeLessonMeta.id !== '__mix__') {
       setProgress((prev) => ({
         ...prev,
         xp: prev.xp + 25,
         completedLessons: {
           ...prev.completedLessons,
-          [activeLesson.id]: Math.max(prev.completedLessons[activeLesson.id] || 0, avg),
+          [activeLessonMeta.id]: Math.max(prev.completedLessons[activeLessonMeta.id] || 0, avg),
         },
       }));
+    } else {
+      setProgress((prev) => ({ ...prev, xp: prev.xp + 25 }));
     }
 
     playComplete();
@@ -163,14 +220,22 @@ export default function App() {
 
   const handleGoNextLesson = () => {
     playTap();
-    const idx = allLessons.findIndex((l) => l.id === activeLesson.id);
+    if (activeLessonMeta.id === '__mix__') {
+      resetSession('__mix__');
+      return;
+    }
+    const idx = allLessons.findIndex((l) => l.id === activeLessonMeta.id);
     const next = allLessons[idx + 1] || allLessons[0];
     resetSession(next.id);
   };
 
   const progressPct = lessonDone
     ? 100
-    : Math.round(((qIndex + (sessionScores[qIndex] !== undefined ? 1 : 0)) / Math.max(1, activeLesson.questions.length)) * 100);
+    : Math.round(
+        ((qIndex + (sessionScores[qIndex] !== undefined ? 1 : 0)) /
+          Math.max(1, sessionQuestions.length)) *
+          100
+      );
 
   const avgScore = sessionScores.length
     ? Math.round(sessionScores.reduce((a, b) => a + b, 0) / sessionScores.length)
@@ -184,12 +249,13 @@ export default function App() {
           if (window.innerWidth < 960) setSidebarOpen(false);
         }}
         activeCourse={course}
-        activeLessonId={activeLesson.id}
+        activeLessonId={activeLessonMeta.id}
         progress={progress}
         weakCount={weakQuestions.length}
         onSelectCourse={handleSelectCourse}
         onSelectLesson={resetSession}
         onStartReview={() => resetSession('__review__')}
+        onStartMix={() => resetSession('__mix__')}
       />
 
       <div className="workspace">
@@ -208,7 +274,7 @@ export default function App() {
               <SidebarToggleIcon open={sidebarOpen} size={20} />
             </button>
             <span className="topbar-lesson-title" style={{ fontFamily: course.fontFamily }}>
-              {activeLesson.title}
+              {activeLessonMeta.title}
             </span>
           </div>
 
@@ -233,6 +299,19 @@ export default function App() {
             >
               <VolumeMuteIcon muted={progress.soundMuted} size={18} />
             </button>
+            <button
+              type="button"
+              className={`icon-btn right-canvas-switch ${rightCanvasOpen ? 'active' : ''}`}
+              onClick={() => {
+                playTap();
+                setRightCanvasOpen((v) => !v);
+              }}
+              aria-label={rightCanvasOpen ? 'Tutup Free Canvas' : 'Buka Free Canvas'}
+              aria-expanded={rightCanvasOpen}
+              title="Free Canvas"
+            >
+              <RightCanvasToggleIcon open={rightCanvasOpen} size={20} />
+            </button>
           </div>
         </header>
 
@@ -243,7 +322,7 @@ export default function App() {
                 <span>{avgScore}%</span>
               </div>
               <div className="complete-title" style={{ fontFamily: course.fontFamily }}>
-                {activeLesson.title}
+                {activeLessonMeta.title}
               </div>
               <div className="complete-stats">
                 <span className="stat-chip xp">
@@ -252,7 +331,11 @@ export default function App() {
                 </span>
               </div>
               <div className="complete-actions">
-                <button type="button" className="btn-secondary" onClick={() => resetSession(activeLesson.id)}>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => resetSession(activeLessonMeta.id)}
+                >
                   Ulang
                 </button>
                 <button type="button" className="btn-primary" onClick={handleGoNextLesson}>
@@ -262,6 +345,7 @@ export default function App() {
             </div>
           ) : (
             <LessonStage
+              key={`${activeLessonMeta.id}-${sessionSeed}-${currentQuestion.id}`}
               course={course}
               question={currentQuestion}
               onResult={handleResult}
@@ -270,6 +354,13 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <FreeCanvasPanel
+        open={rightCanvasOpen}
+        onCloseMobile={() => {
+          if (window.innerWidth < 960) setRightCanvasOpen(false);
+        }}
+      />
     </div>
   );
 }

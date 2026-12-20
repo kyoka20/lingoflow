@@ -1,7 +1,7 @@
 import React from 'react';
 import { Course, CourseId, ProgressState } from '../types';
 import { COURSES } from '../data/curriculum';
-import { CheckIcon, PenIcon, RefreshIcon, SparkleIcon } from './Icons';
+import { CheckIcon, PenIcon, RefreshIcon, ShuffleIcon, SparkleIcon } from './Icons';
 import { playTap } from '../utils/sfx';
 
 interface SidebarProps {
@@ -14,6 +14,7 @@ interface SidebarProps {
   onSelectCourse: (id: CourseId) => void;
   onSelectLesson: (lessonId: string) => void;
   onStartReview: () => void;
+  onStartMix: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -26,6 +27,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onSelectCourse,
   onSelectLesson,
   onStartReview,
+  onStartMix,
 }) => {
   return (
     <>
@@ -65,21 +67,36 @@ export const Sidebar: React.FC<SidebarProps> = ({
             })}
           </div>
 
-          {weakCount > 0 && (
+          <div className="quick-modes">
             <button
               type="button"
-              className={`review-btn ${activeLessonId === '__review__' ? 'active' : ''}`}
+              className={`mix-btn ${activeLessonId === '__mix__' ? 'active' : ''}`}
               onClick={() => {
                 playTap();
-                onStartReview();
+                onStartMix();
                 onCloseMobile();
               }}
             >
-              <RefreshIcon size={15} />
-              <span>Review</span>
-              <span className="review-count">{weakCount}</span>
+              <ShuffleIcon size={14} />
+              <span>Mix Acak</span>
             </button>
-          )}
+
+            {weakCount > 0 && (
+              <button
+                type="button"
+                className={`review-btn ${activeLessonId === '__review__' ? 'active' : ''}`}
+                onClick={() => {
+                  playTap();
+                  onStartReview();
+                  onCloseMobile();
+                }}
+              >
+                <RefreshIcon size={14} />
+                <span>Review</span>
+                <span className="review-count">{weakCount}</span>
+              </button>
+            )}
+          </div>
 
           <nav className="unit-list">
             {activeCourse.units.map((unit) => (
