@@ -394,7 +394,28 @@ button:disabled {
 .subbar-left {
   display: flex;
   align-items: center;
+  gap: 8px;
   min-width: 0;
+  flex-wrap: wrap;
+}
+
+.mode-prefix {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.mode-dropdown-btn.has-mode {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.mode-dropdown-btn.has-mode .mode-prefix {
+  color: var(--accent-dark);
+}
+
+.quiz-dropdown-menu.compact {
+  min-width: 150px;
 }
 
 .quiz-dropdown {

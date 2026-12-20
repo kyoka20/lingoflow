@@ -16,6 +16,11 @@ import {
 } from './components/Icons';
 import { playComplete, playTap, setSfxMuted } from './utils/sfx';
 import { stopSpeaking } from './utils/aiVoice';
+import {
+  PRACTICE_MODES,
+  PracticeMode,
+  adaptQuestionsToMode,
+} from './utils/questionAdapter';
 
 const STORAGE_KEY = 'lingoflow_progress_v1';
 
@@ -30,20 +35,6 @@ function shuffle<T>(arr: T[]): T[] {
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy;
-}
-
-function buildDynamicQuestions(
-  questions: Question[],
-  shuffleOrder: boolean,
-  maxCount?: number
-): Question[] {
-  const ordered = shuffleOrder ? shuffle(questions) : [...questions];
-  const sliced = maxCount ? ordered.slice(0, maxCount) : ordered;
-  return sliced.map((q) => ({
-    ...q,
-    options: q.options ? shuffle(q.options) : undefined,
-    tiles: q.tiles ? shuffle(q.tiles) : undefined,
-  }));
 }
 
 function loadProgress(): ProgressState {
@@ -89,33 +80,37 @@ export default function App() {
   const course = useMemo(() => findCourse(courseId), [courseId]);
   const allLessons = useMemo(() => course.units.flatMap((u) => u.lessons), [course]);
   const allCourseQuestions = useMemo(
-    () => allLessons.flatMap((l) => l.questions),
+    () =>
+      allLessons.flatMap((l) =>
+        l.subModes ? l.subModes.flatMap((m) => m.questions) : l.questions
+      ),
     [allLessons]
   );
 
   const [activeLessonId, setActiveLessonId] = useState<string>(
     () => COURSES[0].units[0].lessons[0].id
   );
-  const [subModeId, setSubModeId] = useState<string>('all');
-  const [dropdownOpen, setDropdownOpen] = useState<boolean>(false);
-  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const [topicId, setTopicId] = useState<string>('all');
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>('mixed');
+  const [openMenu, setOpenMenu] = useState<'none' | 'topic' | 'mode'>('none');
+  const subbarRef = useRef<HTMLDivElement | null>(null);
 
   const [sessionSeed, setSessionSeed] = useState<number>(1);
   const [qIndex, setQIndex] = useState<number>(0);
   const [sessionScores, setSessionScores] = useState<number[]>([]);
   const [lessonDone, setLessonDone] = useState<boolean>(false);
 
-  // Close dropdown on outside click
+  // Close dropdown menus on outside click
   useEffect(() => {
-    if (!dropdownOpen) return;
+    if (openMenu === 'none') return;
     const onOutside = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setDropdownOpen(false);
+      if (subbarRef.current && !subbarRef.current.contains(e.target as Node)) {
+        setOpenMenu('none');
       }
     };
     document.addEventListener('mousedown', onOutside);
     return () => document.removeEventListener('mousedown', onOutside);
-  }, [dropdownOpen]);
+  }, [openMenu]);
 
   // Sync mute state & localStorage
   useEffect(() => {
@@ -151,82 +146,125 @@ export default function App() {
     return allLessons.find((l) => l.id === activeLessonId) || allLessons[0];
   }, [activeLessonId, allLessons, allCourseQuestions, weakQuestions]);
 
-  // Build contextual dropdown options for the active lesson
-  const dropdownOptions = useMemo<DropdownOption[]>(() => {
+  // Find parent unit of current lesson so Dropdown #1 always offers deep topic selection
+  const activeUnit = useMemo(() => {
+    return course.units.find((u) => u.lessons.some((l) => l.id === activeLessonMeta.id));
+  }, [course.units, activeLessonMeta.id]);
+
+  // Dropdown #1: Deep Material / Sub-Topic Selector
+  const topicOptions = useMemo<DropdownOption[]>(() => {
     if (activeLessonMeta.subModes && activeLessonMeta.subModes.length > 0) {
       return [
         { id: 'all', label: 'Semua Angka (Acak)' },
         ...activeLessonMeta.subModes.map((m) => ({ id: m.id, label: m.label })),
       ];
     }
-    // For regular lessons with multiple question types, offer quick type filter
-    const types = new Set(activeLessonMeta.questions.map((q) => q.type));
-    if (types.size <= 1) return [];
-    const opts: DropdownOption[] = [{ id: 'all', label: 'Semua Soal' }];
-    if (types.has('writing')) opts.push({ id: 'type:writing', label: 'Writing' });
-    if (types.has('listening')) opts.push({ id: 'type:listening', label: 'Listening' });
-    if (types.has('choice')) opts.push({ id: 'type:choice', label: 'Pilihan' });
-    if (types.has('builder')) opts.push({ id: 'type:builder', label: 'Susun Kata' });
-    return opts;
-  }, [activeLessonMeta]);
-
-  const activeDropdownLabel =
-    dropdownOptions.find((o) => o.id === subModeId)?.label || dropdownOptions[0]?.label || '';
-
-  // Dynamically build anti-monotonous question list per session & sub-mode
-  const sessionQuestions = useMemo<Question[]>(() => {
     if (activeLessonMeta.id === '__mix__') {
-      return buildDynamicQuestions(allCourseQuestions, true, 8);
+      return [
+        { id: 'all', label: `Semua ${course.name}` },
+        ...course.units.map((u) => ({ id: `unit:${u.id}`, label: u.title })),
+      ];
     }
-    if (activeLessonMeta.id === '__review__') {
-      return buildDynamicQuestions(weakQuestions, true);
+    if (activeUnit && activeUnit.lessons.length > 1) {
+      return [
+        ...activeUnit.lessons.map((l) => ({ id: `lesson:${l.id}`, label: l.title })),
+        { id: `unit:${activeUnit.id}`, label: `Semua ${activeUnit.title}` },
+      ];
     }
+    return [];
+  }, [activeLessonMeta, activeUnit, course.name, course.units]);
 
-    // Lesson with rich subModes (e.g. Angka)
+  const activeTopicLabel = useMemo(() => {
     if (activeLessonMeta.subModes && activeLessonMeta.subModes.length > 0) {
-      if (subModeId === 'all') {
-        const pooled = activeLessonMeta.subModes.flatMap((m) => m.questions);
-        return buildDynamicQuestions(pooled, true, 8);
+      return topicOptions.find((o) => o.id === topicId)?.label || topicOptions[0]?.label || '';
+    }
+    if (activeLessonMeta.id === '__mix__') {
+      return topicOptions.find((o) => o.id === topicId)?.label || `Semua ${course.name}`;
+    }
+    if (topicId.startsWith('unit:')) {
+      return topicOptions.find((o) => o.id === topicId)?.label || activeLessonMeta.title;
+    }
+    return activeLessonMeta.title;
+  }, [activeLessonMeta, topicOptions, topicId, course.name]);
+
+  const activeModeLabel =
+    PRACTICE_MODES.find((m) => m.id === practiceMode)?.label || 'Campur';
+
+  // Build questions from Dropdown #1 (Material) then transform via Dropdown #2 (Practice Mode)
+  const sessionQuestions = useMemo<Question[]>(() => {
+    let raw: Question[] = activeLessonMeta.questions;
+    let shouldShuffle = true;
+    let cap: number | undefined = undefined;
+
+    if (activeLessonMeta.id === '__mix__') {
+      if (topicId.startsWith('unit:')) {
+        const uid = topicId.slice(5);
+        const u = course.units.find((x) => x.id === uid);
+        raw = u ? u.lessons.flatMap((l) => (l.subModes ? l.subModes.flatMap((m) => m.questions) : l.questions)) : allCourseQuestions;
+      } else {
+        raw = allCourseQuestions;
       }
-      const found = activeLessonMeta.subModes.find((m) => m.id === subModeId);
-      if (found) {
-        return buildDynamicQuestions(found.questions, true);
+      cap = 8;
+    } else if (activeLessonMeta.id === '__review__') {
+      raw = weakQuestions;
+    } else if (activeLessonMeta.subModes && activeLessonMeta.subModes.length > 0) {
+      if (topicId === 'all') {
+        raw = activeLessonMeta.subModes.flatMap((m) => m.questions);
+        cap = 8;
+      } else {
+        const found = activeLessonMeta.subModes.find((m) => m.id === topicId);
+        raw = found ? found.questions : activeLessonMeta.questions;
       }
+    } else if (topicId.startsWith('unit:') && activeUnit) {
+      raw = activeUnit.lessons.flatMap((l) => (l.subModes ? l.subModes.flatMap((m) => m.questions) : l.questions));
+      cap = 8;
+    } else {
+      const isIntroWriting = activeLessonMeta.badge === 'writing' && practiceMode === 'mixed';
+      shouldShuffle = !isIntroWriting || sessionSeed > 1;
+      cap = raw.length > 8 ? 8 : undefined;
     }
 
-    // Type filter on regular lessons
-    let base = activeLessonMeta.questions;
-    if (subModeId.startsWith('type:')) {
-      const t = subModeId.slice(5);
-      const filtered = base.filter((q) => q.type === t);
-      if (filtered.length > 0) base = filtered;
-    }
-
-    const isIntroWriting = activeLessonMeta.badge === 'writing' && subModeId === 'all';
-    const shouldShuffle = !isIntroWriting || sessionSeed > 1;
-    const cap = base.length > 8 ? 8 : undefined;
-    return buildDynamicQuestions(base, shouldShuffle, cap);
+    const ordered = shouldShuffle ? shuffle(raw) : [...raw];
+    const sliced = cap ? ordered.slice(0, cap) : ordered;
+    return adaptQuestionsToMode(sliced, practiceMode, allCourseQuestions, courseId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLessonMeta.id, courseId, subModeId, sessionSeed]);
+  }, [activeLessonMeta.id, courseId, topicId, practiceMode, sessionSeed]);
 
   const currentQuestion = sessionQuestions[qIndex] || sessionQuestions[0];
 
-  const resetSession = (lessonId: string, nextSubMode = 'all') => {
+  const resetSession = (lessonId: string, nextTopic = 'all') => {
     stopSpeaking();
     setActiveLessonId(lessonId);
-    setSubModeId(nextSubMode);
-    setDropdownOpen(false);
+    setTopicId(nextTopic);
+    setOpenMenu('none');
     setSessionSeed((s) => s + 1);
     setQIndex(0);
     setSessionScores([]);
     setLessonDone(false);
   };
 
-  const handleSelectSubMode = (id: string) => {
+  const handleSelectTopic = (id: string) => {
     playTap();
     stopSpeaking();
-    setSubModeId(id);
-    setDropdownOpen(false);
+    setOpenMenu('none');
+    if (id.startsWith('lesson:')) {
+      const lid = id.slice(7);
+      setActiveLessonId(lid);
+      setTopicId('all');
+    } else {
+      setTopicId(id);
+    }
+    setSessionSeed((s) => s + 1);
+    setQIndex(0);
+    setSessionScores([]);
+    setLessonDone(false);
+  };
+
+  const handleSelectMode = (mode: PracticeMode) => {
+    playTap();
+    stopSpeaking();
+    setPracticeMode(mode);
+    setOpenMenu('none');
     setSessionSeed((s) => s + 1);
     setQIndex(0);
     setSessionScores([]);
@@ -236,6 +274,7 @@ export default function App() {
   const handleSelectCourse = (nextId: CourseId) => {
     const nextCourse = findCourse(nextId);
     setCourseId(nextId);
+    setPracticeMode('mixed');
     resetSession(nextCourse.units[0].lessons[0].id);
   };
 
@@ -309,7 +348,7 @@ export default function App() {
   const handleGoNextLesson = () => {
     playTap();
     if (activeLessonMeta.id === '__mix__') {
-      resetSession('__mix__');
+      resetSession('__mix__', topicId);
       return;
     }
     const idx = allLessons.findIndex((l) => l.id === activeLessonMeta.id);
@@ -405,42 +444,86 @@ export default function App() {
 
         <main className="main-area">
           {!lessonDone && (
-            <div className="stage-subbar">
+            <div className="stage-subbar" ref={subbarRef}>
               <div className="subbar-left">
-                {dropdownOptions.length > 0 && (
-                  <div className="quiz-dropdown" ref={dropdownRef}>
+                {/* Dropdown #1: Deep Material / Sub-Topic */}
+                {topicOptions.length > 0 && (
+                  <div className="quiz-dropdown">
                     <button
                       type="button"
-                      className={`quiz-dropdown-btn ${dropdownOpen ? 'open' : ''}`}
+                      className={`quiz-dropdown-btn ${openMenu === 'topic' ? 'open' : ''}`}
                       onClick={() => {
                         playTap();
-                        setDropdownOpen((v) => !v);
+                        setOpenMenu((m) => (m === 'topic' ? 'none' : 'topic'));
                       }}
                       aria-haspopup="listbox"
-                      aria-expanded={dropdownOpen}
+                      aria-expanded={openMenu === 'topic'}
                     >
-                      <span className="quiz-dropdown-label">{activeDropdownLabel}</span>
+                      <span className="quiz-dropdown-label" style={{ fontFamily: course.fontFamily }}>
+                        {activeTopicLabel}
+                      </span>
                       <ChevronDownIcon size={14} />
                     </button>
 
-                    {dropdownOpen && (
+                    {openMenu === 'topic' && (
                       <div className="quiz-dropdown-menu" role="listbox">
-                        {dropdownOptions.map((opt) => (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            role="option"
-                            aria-selected={opt.id === subModeId}
-                            className={`quiz-dropdown-item ${opt.id === subModeId ? 'active' : ''}`}
-                            onClick={() => handleSelectSubMode(opt.id)}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                        {topicOptions.map((opt) => {
+                          const selected =
+                            opt.id === topicId ||
+                            (opt.id === `lesson:${activeLessonMeta.id}` && topicId === 'all');
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="option"
+                              aria-selected={selected}
+                              className={`quiz-dropdown-item ${selected ? 'active' : ''}`}
+                              style={{ fontFamily: course.fontFamily }}
+                              onClick={() => handleSelectTopic(opt.id)}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
                 )}
+
+                {/* Dropdown #2: Practice Mode (Campur / Writing / Listening / Baca / Susun) */}
+                <div className="quiz-dropdown">
+                  <button
+                    type="button"
+                    className={`quiz-dropdown-btn mode-dropdown-btn ${openMenu === 'mode' ? 'open' : ''} ${practiceMode !== 'mixed' ? 'has-mode' : ''}`}
+                    onClick={() => {
+                      playTap();
+                      setOpenMenu((m) => (m === 'mode' ? 'none' : 'mode'));
+                    }}
+                    aria-haspopup="listbox"
+                    aria-expanded={openMenu === 'mode'}
+                  >
+                    <span className="mode-prefix">Mode:</span>
+                    <span className="quiz-dropdown-label">{activeModeLabel}</span>
+                    <ChevronDownIcon size={14} />
+                  </button>
+
+                  {openMenu === 'mode' && (
+                    <div className="quiz-dropdown-menu compact" role="listbox">
+                      {PRACTICE_MODES.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          role="option"
+                          aria-selected={practiceMode === m.id}
+                          className={`quiz-dropdown-item ${practiceMode === m.id ? 'active' : ''}`}
+                          onClick={() => handleSelectMode(m.id)}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               <div className="step-nav" aria-label="Navigasi soal">
@@ -488,7 +571,7 @@ export default function App() {
                 <button
                   type="button"
                   className="btn-secondary"
-                  onClick={() => resetSession(activeLessonMeta.id, subModeId)}
+                  onClick={() => resetSession(activeLessonMeta.id, topicId)}
                 >
                   Ulang
                 </button>
@@ -499,7 +582,7 @@ export default function App() {
             </div>
           ) : (
             <LessonStage
-              key={`${activeLessonMeta.id}-${subModeId}-${sessionSeed}-${currentQuestion.id}-${qIndex}`}
+              key={`${activeLessonMeta.id}-${topicId}-${practiceMode}-${sessionSeed}-${currentQuestion.id}-${qIndex}`}
               course={course}
               question={currentQuestion}
               onResult={handleResult}
