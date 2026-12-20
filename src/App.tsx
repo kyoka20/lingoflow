@@ -400,9 +400,11 @@ export default function App() {
             >
               <SidebarToggleIcon open={sidebarOpen} size={20} />
             </button>
-            <span className="topbar-lesson-title" style={{ fontFamily: course.fontFamily }}>
-              {activeLessonMeta.title}
-            </span>
+            {!sidebarOpen && (
+              <span className="topbar-lesson-title" style={{ fontFamily: course.fontFamily }}>
+                {activeLessonMeta.title}
+              </span>
+            )}
           </div>
 
           <div className="progress-track" aria-label="Progres">
