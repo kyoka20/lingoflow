@@ -5,6 +5,59 @@ interface IconProps {
   className?: string;
 }
 
+/** Official minimalist LingoFlow brand mark (matches public/favicon.svg) */
+export const LingoFlowLogo: React.FC<IconProps> = ({ size = 26, className }) => {
+  const rawId = React.useId();
+  const safeId = rawId.replace(/:/g, '');
+  const gradId = `lf-bg-${safeId}`;
+  const maskId = `lf-wave-${safeId}`;
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 96 96"
+      fill="none"
+      className={className}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradId} x1="10" y1="6" x2="86" y2="90" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#10b981" />
+          <stop offset="50%" stopColor="#0d9488" />
+          <stop offset="100%" stopColor="#2563eb" />
+        </linearGradient>
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="96" height="96">
+          <rect width="96" height="96" fill="#ffffff" />
+          <path
+            d="M30 46C35.5 35.5 41.5 35.5 47 43C52.5 50.5 58.5 50.5 65.5 39"
+            stroke="#000000"
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </mask>
+      </defs>
+      <rect width="96" height="96" rx="22" fill={`url(#${gradId})`} />
+      <rect
+        x="1.5"
+        y="1.5"
+        width="93"
+        height="93"
+        rx="20.5"
+        stroke="#ffffff"
+        strokeOpacity="0.16"
+        strokeWidth="2"
+      />
+      <path
+        d="M48 21C65 21 76 30.5 76 43C76 55.5 65 65 48 65C43.2 65 38.7 64.2 34.7 62.7L22.8 71.8C21.1 73.1 18.8 71.6 19.3 69.5L22.5 55.8C20.9 52 20 47.6 20 43C20 30.5 31 21 48 21Z"
+        fill="#ffffff"
+        mask={`url(#${maskId})`}
+      />
+    </svg>
+  );
+};
+
 /** Animated SVG toggle icon for left side panel hide/unhide */
 export const SidebarToggleIcon: React.FC<{ open: boolean; size?: number }> = ({ open, size = 20 }) => (
   <svg
@@ -206,8 +259,8 @@ export const ChevronRightIcon: React.FC<IconProps> = ({ size = 16 }) => (
   </svg>
 );
 
-export const ChevronDownIcon: React.FC<IconProps> = ({ size = 14 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+export const ChevronDownIcon: React.FC<IconProps> = ({ size = 14, className }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round" className={className}>
     <polyline points="6 9 12 15 18 9" />
   </svg>
 );

@@ -1,4 +1,25 @@
-import { Course } from '../types';
+import { Course, Lesson, Unit } from '../types';
+import { ZH_UNIT_ADDITIONS, ZH_EXTRA_UNITS } from './courses/zhExtra';
+import { ZH_DUO_A1_UNITS } from './courses/zhDuolingoA1';
+import { ZH_DUO_A2_UNITS } from './courses/zhDuolingoA2';
+import { ZH_PRO_UNITS } from './courses/zhProPatterns';
+import { EN_UNIT_ADDITIONS, EN_EXTRA_UNITS } from './courses/enExtra';
+import { JA_UNIT_ADDITIONS, JA_EXTRA_UNITS } from './courses/jaExtra';
+import { KO_UNIT_ADDITIONS, KO_EXTRA_UNITS } from './courses/koExtra';
+
+function mergeCourseUnits(
+  baseUnits: Unit[],
+  additions: Record<string, Lesson[]>,
+  extraUnits: Unit[],
+): Unit[] {
+  return [
+    ...baseUnits.map((unit) => ({
+      ...unit,
+      lessons: [...unit.lessons, ...(additions[unit.id] ?? [])],
+    })),
+    ...extraUnits,
+  ];
+}
 
 /** Quick lookup dictionary for spilling pinyin/readings under option tiles on Hint */
 export const GLYPH_READINGS: Record<string, string> = {
@@ -140,7 +161,7 @@ export const GLYPH_READINGS: Record<string, string> = {
   이: 'i',
 };
 
-export const COURSES: Course[] = [
+const BASE_COURSES: Course[] = [
   {
     id: 'zh',
     name: 'Mandarin',
@@ -549,6 +570,34 @@ export const COURSES: Course[] = [
     ],
   },
 ];
+
+const ZH_ALL_EXTRA_UNITS: Unit[] = [
+  ...ZH_EXTRA_UNITS.filter((u) => u.id !== 'zh-slang-u7'),
+  ...ZH_DUO_A1_UNITS,
+  ...ZH_DUO_A2_UNITS,
+  ...ZH_PRO_UNITS.filter((u) => u.id === 'zh-pro-chengyu'),
+  ...ZH_EXTRA_UNITS.filter((u) => u.id === 'zh-slang-u7'),
+  ...ZH_PRO_UNITS.filter((u) => u.id !== 'zh-pro-chengyu'),
+];
+
+const COURSE_EXTRAS: Record<
+  string,
+  { additions: Record<string, Lesson[]>; extraUnits: Unit[] }
+> = {
+  zh: { additions: ZH_UNIT_ADDITIONS, extraUnits: ZH_ALL_EXTRA_UNITS },
+  en: { additions: EN_UNIT_ADDITIONS, extraUnits: EN_EXTRA_UNITS },
+  ja: { additions: JA_UNIT_ADDITIONS, extraUnits: JA_EXTRA_UNITS },
+  ko: { additions: KO_UNIT_ADDITIONS, extraUnits: KO_EXTRA_UNITS },
+};
+
+export const COURSES: Course[] = BASE_COURSES.map((course) => {
+  const extra = COURSE_EXTRAS[course.id];
+  if (!extra) return course;
+  return {
+    ...course,
+    units: mergeCourseUnits(course.units, extra.additions, extra.extraUnits),
+  };
+});
 
 export function findCourse(id: string): Course {
   return COURSES.find((c) => c.id === id) || COURSES[0];
