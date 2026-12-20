@@ -4,6 +4,8 @@ import { ZH_DUO_A1_UNITS } from './courses/zhDuolingoA1';
 import { ZH_DUO_A2_UNITS } from './courses/zhDuolingoA2';
 import { ZH_PRO_UNITS } from './courses/zhProPatterns';
 import { EN_UNIT_ADDITIONS, EN_EXTRA_UNITS } from './courses/enExtra';
+import { EN_GRAMMAR_CORE_UNITS } from './courses/enGrammarCore';
+import { EN_GRAMMAR_PRO_UNITS } from './courses/enGrammarPro';
 import { JA_UNIT_ADDITIONS, JA_EXTRA_UNITS } from './courses/jaExtra';
 import { KO_UNIT_ADDITIONS, KO_EXTRA_UNITS } from './courses/koExtra';
 
@@ -11,8 +13,10 @@ function mergeCourseUnits(
   baseUnits: Unit[],
   additions: Record<string, Lesson[]>,
   extraUnits: Unit[],
+  prependUnits: Unit[] = [],
 ): Unit[] {
   return [
+    ...prependUnits,
     ...baseUnits.map((unit) => ({
       ...unit,
       lessons: [...unit.lessons, ...(additions[unit.id] ?? [])],
@@ -432,7 +436,7 @@ const BASE_COURSES: Course[] = [
             questions: [
               { id: 'en-q1', type: 'listening', target: 'Good morning', reading: '/ɡʊd ˈmɔːrnɪŋ/', meaning: 'Selamat pagi', mnemonic: 'Tekankan suku kata MOR-ning', options: ['Selamat pagi', 'Selamat tidur', 'Terima kasih', 'Sampai nanti'], answer: 'Selamat pagi' },
               { id: 'en-q2', type: 'builder', target: 'How are you', reading: '/haʊ ɑːr juː/', meaning: 'Apa kabar?', mnemonic: 'Pola tanya: How + to be + subjek', tiles: ['you', 'How', 'are', 'where'], answer: 'How are you' },
-              { id: 'en-q3', type: 'writing', target: 'Hi', reading: '/haɪ/', meaning: 'Hai', mnemonic: 'Sapaan santai sehari-hari', strokes: 4 },
+              { id: 'en-q3', type: 'choice', target: "I'm looking forward to ___ you.", speechText: "I'm looking forward to meeting you.", reading: '/aɪm ˈlʊkɪŋ ˈfɔːrwərd tuː ˈmiːtɪŋ juː/', meaning: 'Pilih bentuk kata kerja yang tepat', mnemonic: 'Setelah "look forward to", kata kerja memakai V-ing (gerund)', options: ['meet', 'meeting', 'met', 'to meet'], answer: 'meeting' },
               { id: 'en-q4', type: 'choice', target: 'Grateful', reading: '/ˈɡreɪtfəl/', meaning: 'Arti kata', mnemonic: 'Mirip "great" → merasa penuh rasa syukur', options: ['Lelah', 'Bersyukur', 'Cepat', 'Tenang'], answer: 'Bersyukur' },
               { id: 'en-q5', type: 'builder', target: 'Nice to meet you', reading: '/naɪs tuː miːt juː/', meaning: 'Senang bertemu denganmu', mnemonic: 'Nice + to + kata kerja + you', tiles: ['meet', 'Nice', 'you', 'to', 'see'], answer: 'Nice to meet you' },
             ],
@@ -445,7 +449,7 @@ const BASE_COURSES: Course[] = [
               { id: 'en-q6', type: 'listening', target: 'Could you help me', reading: '/kʊd juː help miː/', meaning: 'Bisakah kamu membantuku?', mnemonic: '"Could you" lebih sopan dari "Can you"', options: ['Bisakah kamu membantuku?', 'Di mana rumahmu?', 'Saya sedang makan', 'Tidak masalah'], answer: 'Bisakah kamu membantuku?' },
               { id: 'en-q7', type: 'builder', target: 'I love learning', reading: '/aɪ lʌv ˈlɜːrnɪŋ/', meaning: 'Saya suka belajar', mnemonic: 'Subjek + love + verb-ing', tiles: ['learning', 'I', 'love', 'sleep'], answer: 'I love learning' },
               { id: 'en-q8', type: 'choice', target: 'Makes sense', reading: '/meɪks sens/', meaning: 'Arti frasa', mnemonic: 'Frasa natural untuk bilang "logis / paham"', options: ['Masuk akal', 'Terserah', 'Hati-hati', 'Lupakan saja'], answer: 'Masuk akal' },
-              { id: 'en-q9', type: 'writing', target: 'Yes', reading: '/jes/', meaning: 'Ya', mnemonic: 'Jawaban afirmatif dasar', strokes: 5 },
+              { id: 'en-q9', type: 'listening', target: 'Could you clarify that?', speechText: 'Could you clarify that?', reading: '/kʊd juː ˈklærɪfaɪ ðæt/', meaning: 'Bisakah Anda memperjelas hal itu?', mnemonic: 'Cara sopan & profesional saat meminta penjelasan ulang', options: ['Bisakah Anda memperjelas hal itu?', 'Di mana pintu keluarnya?', 'Saya setuju sepenuhnya', 'Tolong ulangi namanya'], answer: 'Bisakah Anda memperjelas hal itu?' },
               { id: 'en-q10', type: 'builder', target: 'See you tomorrow', reading: '/siː juː təˈmɒroʊ/', meaning: 'Sampai jumpa besok', mnemonic: 'See you + keterangan waktu', tiles: ['tomorrow', 'See', 'you', 'today'], answer: 'See you tomorrow' },
             ],
           },
@@ -582,10 +586,14 @@ const ZH_ALL_EXTRA_UNITS: Unit[] = [
 
 const COURSE_EXTRAS: Record<
   string,
-  { additions: Record<string, Lesson[]>; extraUnits: Unit[] }
+  { additions: Record<string, Lesson[]>; extraUnits: Unit[]; prependUnits?: Unit[] }
 > = {
   zh: { additions: ZH_UNIT_ADDITIONS, extraUnits: ZH_ALL_EXTRA_UNITS },
-  en: { additions: EN_UNIT_ADDITIONS, extraUnits: EN_EXTRA_UNITS },
+  en: {
+    prependUnits: [...EN_GRAMMAR_CORE_UNITS, ...EN_GRAMMAR_PRO_UNITS],
+    additions: EN_UNIT_ADDITIONS,
+    extraUnits: EN_EXTRA_UNITS,
+  },
   ja: { additions: JA_UNIT_ADDITIONS, extraUnits: JA_EXTRA_UNITS },
   ko: { additions: KO_UNIT_ADDITIONS, extraUnits: KO_EXTRA_UNITS },
 };
@@ -595,7 +603,12 @@ export const COURSES: Course[] = BASE_COURSES.map((course) => {
   if (!extra) return course;
   return {
     ...course,
-    units: mergeCourseUnits(course.units, extra.additions, extra.extraUnits),
+    units: mergeCourseUnits(
+      course.units,
+      extra.additions,
+      extra.extraUnits,
+      extra.prependUnits,
+    ),
   };
 });
 

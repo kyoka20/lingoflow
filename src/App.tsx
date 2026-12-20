@@ -17,9 +17,9 @@ import {
 import { playComplete, playTap, setSfxMuted } from './utils/sfx';
 import { stopSpeaking } from './utils/aiVoice';
 import {
-  PRACTICE_MODES,
   PracticeMode,
   adaptQuestionsToMode,
+  getPracticeModesForCourse,
 } from './utils/questionAdapter';
 
 const STORAGE_KEY = 'lingoflow_progress_v1';
@@ -187,8 +187,9 @@ export default function App() {
     return activeLessonMeta.title;
   }, [activeLessonMeta, topicOptions, topicId, course.name]);
 
+  const availableModes = useMemo(() => getPracticeModesForCourse(courseId), [courseId]);
   const activeModeLabel =
-    PRACTICE_MODES.find((m) => m.id === practiceMode)?.label || 'Campur';
+    availableModes.find((m) => m.id === practiceMode)?.label || 'Campur';
 
   // Build questions from Dropdown #1 (Material) then transform via Dropdown #2 (Practice Mode)
   const sessionQuestions = useMemo<Question[]>(() => {
@@ -511,7 +512,7 @@ export default function App() {
 
                   {openMenu === 'mode' && (
                     <div className="quiz-dropdown-menu compact" role="listbox">
-                      {PRACTICE_MODES.map((m) => (
+                      {availableModes.map((m) => (
                         <button
                           key={m.id}
                           type="button"

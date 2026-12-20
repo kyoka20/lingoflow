@@ -10,6 +10,20 @@ export const PRACTICE_MODES: { id: PracticeMode; label: string }[] = [
   { id: 'builder', label: 'Susun' },
 ];
 
+export function getPracticeModesForCourse(
+  courseId: CourseId
+): { id: PracticeMode; label: string }[] {
+  if (courseId === 'en') {
+    return [
+      { id: 'mixed', label: 'Campur' },
+      { id: 'reading', label: 'Grammar / Baca' },
+      { id: 'listening', label: 'Listening' },
+      { id: 'builder', label: 'Susun' },
+    ];
+  }
+  return PRACTICE_MODES;
+}
+
 function shuffle<T>(arr: T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
@@ -49,6 +63,9 @@ export function adaptQuestionsToMode(
   }
 
   if (mode === 'writing') {
+    if (courseId === 'en') {
+      return adaptQuestionsToMode(items, 'reading', pool, courseId);
+    }
     return items.map((q) => ({
       ...q,
       type: 'writing',
