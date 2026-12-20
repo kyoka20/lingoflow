@@ -146,6 +146,25 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
     drawAll(size.w, size.h, strokes, drawingRef.current ? activeStrokeRef.current : null);
   }, [size, strokes, drawAll]);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const block = (e: Event) => {
+      e.preventDefault();
+    };
+
+    canvas.addEventListener('touchstart', block, { passive: false });
+    canvas.addEventListener('touchmove', block, { passive: false });
+    canvas.addEventListener('contextmenu', block);
+    return () => {
+      canvas.removeEventListener('touchstart', block);
+      canvas.removeEventListener('touchmove', block);
+      canvas.removeEventListener('contextmenu', block);
+      document.body.classList.remove('is-drawing');
+    };
+  }, []);
+
   const getPt = (e: React.PointerEvent<HTMLCanvasElement>): Point => {
     const rect = e.currentTarget.getBoundingClientRect();
     return {
@@ -160,6 +179,8 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     if (pointerIdRef.current !== null) return;
     e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    document.body.classList.add('is-drawing');
     e.currentTarget.setPointerCapture(e.pointerId);
     pointerIdRef.current = e.pointerId;
     drawingRef.current = true;
@@ -188,6 +209,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
     drawingRef.current = false;
     pointerIdRef.current = null;
     activeStrokeRef.current = null;
+    document.body.classList.remove('is-drawing');
     if (done && done.points.length > 0) {
       setStrokes((prev) => [...prev, done]);
     }
@@ -291,7 +313,12 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
             </div>
           )}
 
-          <div className="free-canvas-host" ref={hostRef}>
+          <div
+            className="free-canvas-host"
+            ref={hostRef}
+            onContextMenu={(e) => e.preventDefault()}
+            onDragStart={(e) => e.preventDefault()}
+          >
             {animateStroke && canAnimateGlyph && (
               <div className="free-canvas-stroke-overlay" aria-hidden="true">
                 <StrokeAnimator
@@ -310,6 +337,8 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
               onPointerMove={onMove}
               onPointerUp={onUp}
               onPointerCancel={onUp}
+              onContextMenu={(e) => e.preventDefault()}
+              onDragStart={(e) => e.preventDefault()}
             />
           </div>
 

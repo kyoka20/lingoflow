@@ -127,6 +127,25 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
     render(size, strokes, drawingRef.current ? liveStrokeRef.current : null);
   }, [size, strokes, render]);
 
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+
+    const block = (e: Event) => {
+      e.preventDefault();
+    };
+
+    canvas.addEventListener('touchstart', block, { passive: false });
+    canvas.addEventListener('touchmove', block, { passive: false });
+    canvas.addEventListener('contextmenu', block);
+    return () => {
+      canvas.removeEventListener('touchstart', block);
+      canvas.removeEventListener('touchmove', block);
+      canvas.removeEventListener('contextmenu', block);
+      document.body.classList.remove('is-drawing');
+    };
+  }, []);
+
   const getPt = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     return {
@@ -142,6 +161,8 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     if (pointerIdRef.current !== null) return;
     e.preventDefault();
+    window.getSelection()?.removeAllRanges();
+    document.body.classList.add('is-drawing');
     onFocus();
     e.currentTarget.setPointerCapture(e.pointerId);
     pointerIdRef.current = e.pointerId;
@@ -170,6 +191,7 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
     drawingRef.current = false;
     pointerIdRef.current = null;
     liveStrokeRef.current = [];
+    document.body.classList.remove('is-drawing');
     if (committed.length > 0) {
       onCommitStroke(committed);
     }
@@ -181,6 +203,8 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
     <div
       className={`canvas-frame ${total > 1 ? 'is-cell' : ''} ${active ? 'is-active' : ''} ${filled ? 'is-filled' : ''} ${status !== 'idle' ? `is-${status}` : ''}`}
       style={{ width: size, height: size }}
+      onContextMenu={(e) => e.preventDefault()}
+      onDragStart={(e) => e.preventDefault()}
     >
       <canvas
         ref={canvasRef}
@@ -190,6 +214,8 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
+        onContextMenu={(e) => e.preventDefault()}
+        onDragStart={(e) => e.preventDefault()}
       />
       {total > 1 && (
         <span className={`cell-num ${filled ? 'done' : ''}`}>{index + 1}</span>
