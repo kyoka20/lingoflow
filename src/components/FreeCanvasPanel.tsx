@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Course, Point, Question } from '../types';
-import { EyeIcon, GPenIcon, GridIcon, PenIcon, PlayStrokeIcon, SpeakerIcon, TrashIcon, UndoIcon } from './Icons';
+import { EyeIcon, GridIcon, PenIcon, PlayStrokeIcon, SpeakerIcon, TrashIcon, UndoIcon } from './Icons';
+import { PenSizePopover, loadGpen, loadPenSize, saveGpen, savePenSize } from './PenSizePopover';
 import { StrokeAnimator, isHanziChar } from './StrokeAnimator';
 import { renderInkStroke } from '../utils/drawStroke';
 import { speakAI } from '../utils/aiVoice';
@@ -9,6 +10,7 @@ import { playTap } from '../utils/sfx';
 interface ColoredStroke {
   color: string;
   gpen: boolean;
+  size: number;
   points: Point[];
 }
 
@@ -39,7 +41,8 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
   const [strokes, setStrokes] = useState<ColoredStroke[]>([]);
   const [inkColor, setInkColor] = useState<string>(INK_COLORS[0]);
   const [showGrid, setShowGrid] = useState<boolean>(true);
-  const [gpen, setGpen] = useState<boolean>(true);
+  const [gpen, setGpen] = useState<boolean>(loadGpen);
+  const [penSize, setPenSize] = useState<number>(loadPenSize);
   const [traceEnabled, setTraceEnabled] = useState<boolean>(true);
   const [animateStroke, setAnimateStroke] = useState<boolean>(false);
   const [selectedCharIdx, setSelectedCharIdx] = useState<number>(0);
@@ -133,8 +136,8 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
         ctx.restore();
       }
 
-      for (const s of list) renderInkStroke(ctx, s.points, w, h, 4.6, s.color, s.gpen);
-      if (live) renderInkStroke(ctx, live.points, w, h, 4.6, live.color, live.gpen);
+      for (const s of list) renderInkStroke(ctx, s.points, w, h, s.size, s.color, s.gpen);
+      if (live) renderInkStroke(ctx, live.points, w, h, live.size, live.color, live.gpen);
     },
     [showGrid, traceEnabled, activeTraceGlyph, animateStroke, canAnimateGlyph, course.fontFamily]
   );
@@ -160,7 +163,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
     e.currentTarget.setPointerCapture(e.pointerId);
     pointerIdRef.current = e.pointerId;
     drawingRef.current = true;
-    activeStrokeRef.current = { color: inkColor, gpen, points: [getPt(e)] };
+    activeStrokeRef.current = { color: inkColor, gpen, size: penSize, points: [getPt(e)] };
     drawAll(size.w, size.h, strokesRef.current, activeStrokeRef.current);
   };
 
@@ -311,19 +314,24 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
           </div>
 
           <div className="right-panel-foot">
-            <button
-              type="button"
-              className={`tool-icon-btn ${gpen ? 'active' : ''}`}
-              onClick={() => {
-                playTap();
-                setGpen((v) => !v);
+            <PenSizePopover
+              penSize={penSize}
+              onChangePenSize={(next) => {
+                setPenSize(next);
+                savePenSize(next);
               }}
-              aria-label="G-Pen"
-              aria-pressed={gpen}
-              title="G-Pen"
-            >
-              <GPenIcon size={16} />
-            </button>
+              gpen={gpen}
+              onToggleGpen={() => {
+                setGpen((v) => {
+                  const next = !v;
+                  saveGpen(next);
+                  return next;
+                });
+              }}
+              color={inkColor}
+              align="left"
+              iconSize={16}
+            />
             {canAnimateGlyph && (
               <button
                 type="button"

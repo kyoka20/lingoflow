@@ -1,19 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Stroke } from '../types';
-import { EyeIcon, GPenIcon, TrashIcon, UndoIcon } from './Icons';
+import { EyeIcon, TrashIcon, UndoIcon } from './Icons';
+import { PenSizePopover, loadGpen, loadPenSize, saveGpen, savePenSize } from './PenSizePopover';
 import { renderInkStroke } from '../utils/drawStroke';
 import { playTap } from '../utils/sfx';
-
-const GPEN_KEY = 'lingoflow_gpen';
-
-function loadGpen(): boolean {
-  try {
-    const v = localStorage.getItem(GPEN_KEY);
-    return v === null ? true : v === '1';
-  } catch {
-    return true;
-  }
-}
 
 export type WritingGridMode = 1 | 6 | 9;
 
@@ -38,6 +28,7 @@ interface CellCanvasProps {
   strokes: Stroke[];
   showGhost: boolean;
   gpen: boolean;
+  penSize: number;
   disabled: boolean;
   status: 'idle' | 'correct' | 'wrong';
   active: boolean;
@@ -54,6 +45,7 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
   strokes,
   showGhost,
   gpen,
+  penSize,
   disabled,
   status,
   active,
@@ -123,12 +115,12 @@ const CellCanvas: React.FC<CellCanvasProps> = ({
 
       const inkColor =
         status === 'correct' ? '#10b981' : status === 'wrong' ? '#ef4444' : '#0f172a';
-      const baseWidth = Math.max(2.6, Math.min(10.5, s * 0.036));
+      const baseWidth = penSize;
 
       for (const st of list) renderInkStroke(ctx, st, s, s, baseWidth, inkColor, gpen);
       if (live && live.length > 0) renderInkStroke(ctx, live, s, s, baseWidth, inkColor, gpen);
     },
-    [fontFamily, ghostAlpha, gpen, status, target]
+    [fontFamily, ghostAlpha, gpen, penSize, status, target]
   );
 
   useEffect(() => {
@@ -220,19 +212,20 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
   const [cellSize, setCellSize] = useState<number>(110);
   const [showGhost, setShowGhost] = useState<boolean>(true);
   const [gpen, setGpen] = useState<boolean>(loadGpen);
+  const [penSize, setPenSize] = useState<number>(loadPenSize);
   const [activeCell, setActiveCell] = useState<number>(0);
 
   const toggleGpen = () => {
-    playTap();
     setGpen((v) => {
       const next = !v;
-      try {
-        localStorage.setItem(GPEN_KEY, next ? '1' : '0');
-      } catch {
-        // ignore
-      }
+      saveGpen(next);
       return next;
     });
+  };
+
+  const handleChangePenSize = (next: number) => {
+    setPenSize(next);
+    savePenSize(next);
   };
 
   const cols = gridMode === 1 ? 1 : 3;
@@ -319,6 +312,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
               strokes={cells[i] || []}
               showGhost={showGhost}
               gpen={gpen}
+              penSize={penSize}
               disabled={disabled}
               status={status}
               active={activeCell === i}
@@ -348,16 +342,15 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
           ))}
         </div>
 
-        <button
-          type="button"
-          className={`tool-icon-btn ${gpen ? 'active' : ''}`}
-          onClick={toggleGpen}
-          aria-label="G-Pen"
-          aria-pressed={gpen}
-          title="G-Pen"
-        >
-          <GPenIcon size={17} />
-        </button>
+        <PenSizePopover
+          penSize={penSize}
+          onChangePenSize={handleChangePenSize}
+          gpen={gpen}
+          onToggleGpen={toggleGpen}
+          color={status === 'correct' ? '#10b981' : status === 'wrong' ? '#ef4444' : '#0f172a'}
+          align="center"
+          iconSize={17}
+        />
         <button
           type="button"
           className={`tool-icon-btn ${showGhost ? 'active' : ''}`}
