@@ -4,7 +4,7 @@ import { GLYPH_READINGS } from '../data/curriculum';
 import { WritingCanvas, WritingGridMode } from './WritingCanvas';
 import { StrokeAnimator, isHanziChar } from './StrokeAnimator';
 import { HanziInsightModal } from './HanziInsightModal';
-import { InfoCircleIcon, LightbulbIcon, MicIcon, PlayStrokeIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
+import { LightbulbIcon, MicIcon, PlayStrokeIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
 import {
   isSpeechRecognitionSupported,
   listenPronunciation,
@@ -264,34 +264,21 @@ export const LessonStage: React.FC<LessonStageProps> = ({
   };
 
   const renderHintButton = () => (
-    <>
-      <button
-        type="button"
-        className={`audio-btn hint-btn ${hintLevel > 0 ? 'lit' : ''}`}
-        onClick={handleHintClick}
-        disabled={hintLevel >= maxHint || status !== 'idle'}
-        aria-label="Hint"
-        title="Hint"
-      >
-        <LightbulbIcon size={16} lit={hintLevel > 0} />
-        <span className="hint-dots" aria-hidden="true">
-          {Array.from({ length: maxHint }).map((_, i) => (
-            <span key={i} className={`hint-dot ${i < hintLevel ? 'on' : ''}`} />
-          ))}
-        </span>
-      </button>
-      {hasHanzi && (
-        <button
-          type="button"
-          className="info-circle-btn"
-          onClick={() => openHanziInsight(true)}
-          aria-label="Info makna Hanzi"
-          title="Kenapa bentuknya begini?"
-        >
-          <InfoCircleIcon size={17} />
-        </button>
-      )}
-    </>
+    <button
+      type="button"
+      className={`audio-btn hint-btn ${hintLevel > 0 ? 'lit' : ''}`}
+      onClick={handleHintClick}
+      disabled={hintLevel >= maxHint || status !== 'idle'}
+      aria-label="Hint"
+      title="Hint"
+    >
+      <LightbulbIcon size={16} lit={hintLevel > 0} />
+      <span className="hint-dots" aria-hidden="true">
+        {Array.from({ length: maxHint }).map((_, i) => (
+          <span key={i} className={`hint-dot ${i < hintLevel ? 'on' : ''}`} />
+        ))}
+      </span>
+    </button>
   );
 
   const renderHintTray = () => {

@@ -1576,29 +1576,29 @@ button:disabled {
   border: 1px solid #bbf7d0;
 }
 
-/* Thin circular borderline 'i' button next to yellow Hint / History */
-.info-circle-btn {
-  width: 34px;
-  height: 34px;
+/* Thin circular borderline 'i' button inside formula bar */
+.formula-info-btn {
+  width: 28px;
+  height: 28px;
   border-radius: 999px;
   display: inline-grid;
   place-items: center;
-  background: var(--surface);
-  color: var(--text-muted);
-  border: 1.25px solid #cbd5e1;
+  background: #fffbeb;
+  color: #d97706;
+  border: 1.25px solid #fcd34d;
   transition: all 0.15s ease;
   flex-shrink: 0;
 }
 
-.info-circle-btn:hover {
-  border-color: var(--blue);
-  color: var(--blue);
-  background: var(--blue-soft);
+.formula-info-btn:hover {
+  border-color: #f59e0b;
+  background: #fef3c7;
+  color: #b45309;
 }
 
-.info-circle-btn.active {
-  border-color: var(--blue);
-  background: var(--blue);
+.formula-info-btn.active {
+  border-color: #d97706;
+  background: #f59e0b;
   color: #ffffff;
 }
 

@@ -126,24 +126,6 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
               <HistoryIcon size={14} />
               <span>History</span>
             </button>
-            <button
-              type="button"
-              className={`info-circle-btn ${showDeep && !showHistoryTab ? 'active' : ''}`}
-              onClick={() => {
-                playTap();
-                if (showHistoryTab) {
-                  setShowHistoryTab(false);
-                  setShowDeep(true);
-                } else {
-                  setShowDeep((v) => !v);
-                }
-              }}
-              aria-label="Penjelasan lebih lengkap"
-              aria-pressed={showDeep && !showHistoryTab}
-              title="Kenapa bentuknya begini?"
-            >
-              <InfoCircleIcon size={17} />
-            </button>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Tutup">
             <CloseIcon size={18} />
@@ -222,6 +204,19 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
                   </div>
                 </React.Fragment>
               ))}
+              <button
+                type="button"
+                className={`formula-info-btn ${showDeep ? 'active' : ''}`}
+                onClick={() => {
+                  playTap();
+                  setShowDeep((v) => !v);
+                }}
+                aria-label="Penjelasan lebih lengkap"
+                aria-pressed={showDeep}
+                title="Kenapa bentuknya begini?"
+              >
+                <InfoCircleIcon size={16} />
+              </button>
             </div>
 
             <div className="insight-logic">{insight.logic}</div>
