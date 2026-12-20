@@ -2,7 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Course, Question, Stroke } from '../types';
 import { GLYPH_READINGS } from '../data/curriculum';
 import { WritingCanvas, WritingGridMode } from './WritingCanvas';
-import { LightbulbIcon, MicIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
+import { StrokeAnimator, isHanziChar } from './StrokeAnimator';
+import { LightbulbIcon, MicIcon, PlayStrokeIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
 import {
   isSpeechRecognitionSupported,
   listenPronunciation,
@@ -45,6 +46,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
   const [status, setStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [score, setScore] = useState<number | null>(null);
   const [hintLevel, setHintLevel] = useState<number>(0); // 0..3 progressive hint
+  const [animateStroke, setAnimateStroke] = useState<boolean>(false);
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [isListeningMic, setIsListeningMic] = useState<boolean>(false);
   const [micMatch, setMicMatch] = useState<'idle' | 'ok' | 'miss'>('idle');
@@ -243,6 +245,11 @@ export const LessonStage: React.FC<LessonStageProps> = ({
   };
 
   const isWriting = question.type === 'writing';
+  const hanziChars = useMemo(
+    () => Array.from(question.target).filter((c) => isHanziChar(c)),
+    [question.target]
+  );
+  const canAnimateStroke = isWriting && hanziChars.length > 0;
 
   const renderHintButton = () => (
     <button
@@ -293,13 +300,26 @@ export const LessonStage: React.FC<LessonStageProps> = ({
           {/* LEFT on Desktop (portrait panel) / TOP on Mobile (landscape bar) */}
           <section className="study-card">
             <div className="study-main">
-              <div
-                className="study-glyph"
-                style={{ fontFamily: course.fontFamily }}
-                dir={course.rtl ? 'rtl' : 'ltr'}
-              >
-                {question.target}
-              </div>
+              {animateStroke && canAnimateStroke ? (
+                <div className="study-anim-row">
+                  {hanziChars.map((ch, idx) => (
+                    <StrokeAnimator
+                      key={`${question.id}-${ch}-${idx}`}
+                      char={ch}
+                      size={hanziChars.length > 1 ? 82 : 116}
+                      variant="card"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div
+                  className="study-glyph"
+                  style={{ fontFamily: course.fontFamily }}
+                  dir={course.rtl ? 'rtl' : 'ltr'}
+                >
+                  {question.target}
+                </div>
+              )}
               <div className="study-meta">
                 {question.reading && <div className="study-reading">{question.reading}</div>}
                 <div className="study-meaning">{question.meaning}</div>
@@ -337,6 +357,22 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                 <SlowSpeakerIcon size={17} />
                 <span>0.65x</span>
               </button>
+              {canAnimateStroke && (
+                <button
+                  type="button"
+                  className={`audio-btn stroke-switch-btn ${animateStroke ? 'active' : ''}`}
+                  onClick={() => {
+                    playTap();
+                    setAnimateStroke((v) => !v);
+                  }}
+                  aria-label="Animasi urutan goresan"
+                  aria-pressed={animateStroke}
+                  title="Urutan goresan"
+                >
+                  <PlayStrokeIcon size={16} />
+                  <span>Step</span>
+                </button>
+              )}
               {question.mnemonic && renderHintButton()}
               {micSupported && (
                 <button

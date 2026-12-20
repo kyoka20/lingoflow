@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Course, Point, Question } from '../types';
-import { EyeIcon, GPenIcon, GridIcon, PenIcon, SpeakerIcon, TrashIcon, UndoIcon } from './Icons';
+import { EyeIcon, GPenIcon, GridIcon, PenIcon, PlayStrokeIcon, SpeakerIcon, TrashIcon, UndoIcon } from './Icons';
+import { StrokeAnimator, isHanziChar } from './StrokeAnimator';
 import { renderInkStroke } from '../utils/drawStroke';
 import { speakAI } from '../utils/aiVoice';
 import { playTap } from '../utils/sfx';
@@ -40,6 +41,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [gpen, setGpen] = useState<boolean>(true);
   const [traceEnabled, setTraceEnabled] = useState<boolean>(true);
+  const [animateStroke, setAnimateStroke] = useState<boolean>(false);
   const [selectedCharIdx, setSelectedCharIdx] = useState<number>(0);
 
   const drawingRef = useRef<boolean>(false);
@@ -62,6 +64,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
   }, [reference?.id]);
 
   const activeTraceGlyph = refChars[selectedCharIdx] || refChars[0] || '';
+  const canAnimateGlyph = activeTraceGlyph.length === 1 && isHanziChar(activeTraceGlyph);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -116,8 +119,8 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
         ctx.restore();
       }
 
-      // Interactive Pop-Out Trace Glyph centered in Free Canvas
-      if (traceEnabled && activeTraceGlyph) {
+      // Interactive Pop-Out Trace Glyph centered in Free Canvas (hidden when StrokeAnimator overlay is active)
+      if (traceEnabled && activeTraceGlyph && !(animateStroke && canAnimateGlyph)) {
         const minSide = Math.min(w, h);
         const len = Math.max(1, Array.from(activeTraceGlyph).length);
         const fontSize = len === 1 ? minSide * 0.68 : len <= 3 ? minSide * 0.36 : minSide * 0.2;
@@ -133,7 +136,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
       for (const s of list) renderInkStroke(ctx, s.points, w, h, 4.6, s.color, s.gpen);
       if (live) renderInkStroke(ctx, live.points, w, h, 4.6, live.color, live.gpen);
     },
-    [showGrid, traceEnabled, activeTraceGlyph, course.fontFamily]
+    [showGrid, traceEnabled, activeTraceGlyph, animateStroke, canAnimateGlyph, course.fontFamily]
   );
 
   useEffect(() => {
@@ -286,6 +289,16 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
           )}
 
           <div className="free-canvas-host" ref={hostRef}>
+            {animateStroke && canAnimateGlyph && (
+              <div className="free-canvas-stroke-overlay" aria-hidden="true">
+                <StrokeAnimator
+                  char={activeTraceGlyph}
+                  size={Math.round(Math.min(size.w, size.h) * 0.84)}
+                  variant="overlay"
+                  onTapReplay={false}
+                />
+              </div>
+            )}
             <canvas
               ref={canvasRef}
               className="writing-canvas"
@@ -311,6 +324,21 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
             >
               <GPenIcon size={16} />
             </button>
+            {canAnimateGlyph && (
+              <button
+                type="button"
+                className={`tool-icon-btn ${animateStroke ? 'active' : ''}`}
+                onClick={() => {
+                  playTap();
+                  setAnimateStroke((v) => !v);
+                }}
+                aria-label="Animasi urutan goresan"
+                aria-pressed={animateStroke}
+                title="Urutan goresan"
+              >
+                <PlayStrokeIcon size={16} />
+              </button>
+            )}
             <button
               type="button"
               className={`tool-icon-btn ${traceEnabled ? 'active' : ''}`}

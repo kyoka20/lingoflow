@@ -1309,6 +1309,7 @@ button:disabled {
 }
 
 .free-canvas-host {
+  position: relative;
   flex: 1;
   min-height: 0;
   border-radius: 14px;
@@ -1318,6 +1319,43 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.free-canvas-stroke-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.free-canvas-host .writing-canvas {
+  position: relative;
+  z-index: 2;
+}
+
+/* Stroke Animator (Study Card & Overlay) */
+.study-anim-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.stroke-animator.is-card {
+  border-radius: 14px;
+  background: #f8fafc;
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.stroke-switch-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border: 1.5px solid var(--accent);
 }
 
 /* Interactive Pop-Out Character Card inside Free Canvas */

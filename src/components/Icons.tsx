@@ -211,3 +211,12 @@ export const ChevronDownIcon: React.FC<IconProps> = ({ size = 14 }) => (
     <polyline points="6 9 12 15 18 9" />
   </svg>
 );
+
+/** Animated stroke-order play icon */
+export const PlayStrokeIcon: React.FC<IconProps> = ({ size = 16 }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <polygon points="6 4 19 12 6 20 6 4" fill="currentColor" fillOpacity="0.18" />
+    <path d="M19 4v4" />
+    <path d="M17 6h4" />
+  </svg>
+);
