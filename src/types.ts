@@ -27,11 +27,19 @@ export interface Question {
   mnemonic?: string;
 }
 
+export interface SubQuizMode {
+  id: string;
+  label: string;
+  questions: Question[];
+}
+
 export interface Lesson {
   id: string;
   title: string;
   badge: 'writing' | 'quiz' | 'mixed';
   questions: Question[];
+  /** Optional contextual dropdown modes (e.g. various number quiz topics) */
+  subModes?: SubQuizMode[];
 }
 
 export interface Unit {
