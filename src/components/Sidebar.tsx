@@ -241,7 +241,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     aria-controls={listId}
                     onClick={() => toggleUnit(unitKey)}
                   >
-                    <span className="unit-title-text">{unit.title}</span>
+                    <span className="unit-title-text" title={unit.title}>
+                      {unit.title}
+                    </span>
                     <span className="unit-title-meta">
                       <span className="unit-count">{totalLessons}</span>
                       <ChevronDownIcon
@@ -261,6 +263,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           <button
                             key={lesson.id}
                             type="button"
+                            aria-current={isActive ? 'true' : undefined}
                             className={`lesson-item ${isActive ? 'active' : ''} ${done ? 'done' : ''}`}
                             onClick={() => {
                               playTap();
@@ -279,6 +282,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             </span>
                             <span
                               className="lesson-name"
+                              title={lesson.title}
                               style={{ fontFamily: activeCourse.fontFamily }}
                             >
                               {lesson.title}

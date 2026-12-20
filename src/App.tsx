@@ -100,7 +100,7 @@ export default function App() {
   const [sessionScores, setSessionScores] = useState<number[]>([]);
   const [lessonDone, setLessonDone] = useState<boolean>(false);
 
-  // Close dropdown menus on outside click
+  // Close dropdown menus on outside click or Escape key
   useEffect(() => {
     if (openMenu === 'none') return;
     const onOutside = (e: MouseEvent) => {
@@ -108,8 +108,17 @@ export default function App() {
         setOpenMenu('none');
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenu('none');
+      }
+    };
     document.addEventListener('mousedown', onOutside);
-    return () => document.removeEventListener('mousedown', onOutside);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onOutside);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [openMenu]);
 
   // Sync mute state & localStorage
@@ -402,7 +411,11 @@ export default function App() {
               <SidebarToggleIcon open={sidebarOpen} size={20} />
             </button>
             {!sidebarOpen && (
-              <span className="topbar-lesson-title" style={{ fontFamily: course.fontFamily }}>
+              <span
+                className="topbar-lesson-title"
+                title={activeLessonMeta.title}
+                style={{ fontFamily: course.fontFamily }}
+              >
                 {activeLessonMeta.title}
               </span>
             )}
@@ -459,10 +472,18 @@ export default function App() {
                         playTap();
                         setOpenMenu((m) => (m === 'topic' ? 'none' : 'topic'));
                       }}
+                      title={activeTopicLabel}
                       aria-haspopup="listbox"
                       aria-expanded={openMenu === 'topic'}
                     >
-                      <span className="quiz-dropdown-label" style={{ fontFamily: course.fontFamily }}>
+                      <span
+                        className="quiz-dropdown-label"
+                        style={
+                          topicId === 'all' || topicId.startsWith('unit:')
+                            ? undefined
+                            : { fontFamily: course.fontFamily }
+                        }
+                      >
                         {activeTopicLabel}
                       </span>
                       <ChevronDownIcon size={14} />
@@ -474,14 +495,16 @@ export default function App() {
                           const selected =
                             opt.id === topicId ||
                             (opt.id === `lesson:${activeLessonMeta.id}` && topicId === 'all');
+                          const isMetaLabel = opt.id === 'all' || opt.id.startsWith('unit:');
                           return (
                             <button
                               key={opt.id}
                               type="button"
                               role="option"
                               aria-selected={selected}
+                              title={opt.label}
                               className={`quiz-dropdown-item ${selected ? 'active' : ''}`}
-                              style={{ fontFamily: course.fontFamily }}
+                              style={isMetaLabel ? undefined : { fontFamily: course.fontFamily }}
                               onClick={() => handleSelectTopic(opt.id)}
                             >
                               {opt.label}

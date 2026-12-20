@@ -34,6 +34,31 @@ function loadGridMode(): WritingGridMode {
   return 6; // Default 6x Tianzige muscle-memory drill (2 rows x 3 cols)
 }
 
+type TargetSizeClass = 'target-xl' | 'target-lg' | 'target-md' | 'target-sm';
+
+function getTargetSizeClass(text: string): TargetSizeClass {
+  const trimmed = text.trim();
+  const len = Array.from(trimmed).length;
+  const hasSpaces = /\s/.test(trimmed);
+  if (!hasSpaces && len <= 2) return 'target-xl';
+  if (len <= 10) return 'target-lg';
+  if (len <= 28) return 'target-md';
+  return 'target-sm';
+}
+
+function getTaskLabel(courseId: string, question: Question): string {
+  if (question.type === 'writing') return 'Latihan Menulis';
+  if (question.type === 'listening') return 'Listening · Dengarkan & Pilih';
+  if (question.type === 'builder') return 'Susun Kalimat';
+  if (/_{2,}/.test(question.target)) {
+    return courseId === 'en' ? 'Grammar · Lengkapi Kalimat' : 'Lengkapi Kalimat';
+  }
+  if (courseId === 'en' && Array.from(question.target.trim()).length > 24) {
+    return 'Grammar · Pilih Jawaban';
+  }
+  return 'Pilihan Ganda';
+}
+
 export const LessonStage: React.FC<LessonStageProps> = ({
   course,
   question,
@@ -255,6 +280,50 @@ export const LessonStage: React.FC<LessonStageProps> = ({
   );
   const hasHanzi = course.id === 'zh' && hanziChars.length > 0;
   const canAnimateStroke = isWriting && hanziChars.length > 0;
+  const targetSizeClass = getTargetSizeClass(question.target);
+  const taskLabel = getTaskLabel(course.id, question);
+  const hasLongOptions = Boolean(
+    question.options?.some((o) => Array.from(o.trim()).length > 18)
+  );
+  const blankParts = useMemo(
+    () => question.target.split(/(_{2,})/),
+    [question.target]
+  );
+  const blankCount = blankParts.filter((p) => /^_{2,}$/.test(p)).length;
+
+  const renderTargetContent = () => {
+    if (blankCount === 0) return question.target;
+    return blankParts.map((part, idx) => {
+      if (/^_{2,}$/.test(part)) {
+        const showAnswerInBlank = status !== 'idle' && blankCount === 1 && question.answer;
+        return (
+          <span
+            key={`blank-${idx}`}
+            className={`blank-chip ${status === 'correct' ? 'filled-ok' : status === 'wrong' ? 'filled-err' : ''}`}
+            aria-label={showAnswerInBlank ? question.answer : 'bagian kosong'}
+          >
+            {showAnswerInBlank ? question.answer : '\u00A0'}
+          </span>
+        );
+      }
+      return <React.Fragment key={`txt-${idx}`}>{part}</React.Fragment>;
+    });
+  };
+
+  const renderExplanationCard = () => {
+    if (status === 'idle' || !question.mnemonic) return null;
+    return (
+      <div
+        className={`explanation-card ${status === 'correct' ? 'is-ok' : 'is-err'}`}
+        role="note"
+      >
+        <div className="explanation-label">
+          {status === 'correct' ? 'Catatan & Pola' : 'Penjelasan'}
+        </div>
+        <div className="explanation-text">{question.mnemonic}</div>
+      </div>
+    );
+  };
 
   const openHanziInsight = (withDeep = false) => {
     if (!hasHanzi) return;
@@ -323,17 +392,25 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                     />
                   ))}
                 </div>
-              ) : (
+              ) : hasHanzi ? (
                 <button
                   type="button"
-                  className={`study-glyph ${hasHanzi ? 'clickable-hanzi' : ''}`}
+                  className={`study-glyph ${targetSizeClass} clickable-hanzi`}
                   style={{ fontFamily: course.fontFamily }}
                   dir={course.rtl ? 'rtl' : 'ltr'}
-                  onClick={hasHanzi ? () => openHanziInsight(false) : undefined}
-                  title={hasHanzi ? 'Makna & Hanzi mirip' : undefined}
+                  onClick={() => openHanziInsight(false)}
+                  title="Makna & Hanzi mirip"
                 >
                   {question.target}
                 </button>
+              ) : (
+                <div
+                  className={`study-glyph ${targetSizeClass}`}
+                  style={{ fontFamily: course.fontFamily }}
+                  dir={course.rtl ? 'rtl' : 'ltr'}
+                >
+                  {question.target}
+                </div>
               )}
               <div className="study-meta">
                 {question.reading && <div className="study-reading">{question.reading}</div>}
@@ -346,11 +423,13 @@ export const LessonStage: React.FC<LessonStageProps> = ({
               </div>
             </div>
 
-            {hintLevel >= 1 && question.mnemonic && (
+            {status === 'idle' && hintLevel >= 1 && question.mnemonic && (
               <div className="hint-tray compact">
                 <div className="hint-pill memory">{question.mnemonic}</div>
               </div>
             )}
+
+            {renderExplanationCard()}
 
             <div className="audio-bar">
               <button
@@ -418,166 +497,199 @@ export const LessonStage: React.FC<LessonStageProps> = ({
         </div>
       ) : (
         <div className="single-card">
-          {question.type === 'listening' ? (
-            <div className="listen-hero">
-              <button
-                type="button"
-                className={`big-speaker-btn ${isSpeaking ? 'speaking' : ''}`}
-                onClick={() => handleSpeak(false)}
-                aria-label="Putar suara AI"
-              >
-                <SpeakerIcon size={34} active={isSpeaking} />
-              </button>
+          <div className="single-card-inner">
+            <div className="task-chip">{taskLabel}</div>
 
-              <div className="audio-bar compact">
+            {question.type === 'listening' ? (
+              <div className="listen-hero">
                 <button
                   type="button"
-                  className="audio-btn"
-                  onClick={() => handleSpeak(true)}
-                  aria-label="Suara lambat"
+                  className={`big-speaker-btn ${isSpeaking ? 'speaking' : ''}`}
+                  onClick={() => handleSpeak(false)}
+                  aria-label="Putar suara AI"
                 >
-                  <SlowSpeakerIcon size={16} />
-                  <span>0.65x</span>
+                  <SpeakerIcon size={34} active={isSpeaking} />
                 </button>
-                {renderHintButton()}
+
+                <div className="audio-bar compact">
+                  <button
+                    type="button"
+                    className="audio-btn"
+                    onClick={() => handleSpeak(true)}
+                    aria-label="Suara lambat"
+                  >
+                    <SlowSpeakerIcon size={16} />
+                    <span>0.65x</span>
+                  </button>
+                  {renderHintButton()}
+                </div>
+
+                {renderHintTray()}
               </div>
-
-              {renderHintTray()}
-            </div>
-          ) : (
-            <div className="prompt-hero">
-              {question.type === 'choice' ? (
-                <>
-                  <button
-                    type="button"
-                    className={`prompt-glyph ${hasHanzi ? 'clickable-hanzi' : ''}`}
-                    style={{ fontFamily: course.fontFamily }}
-                    dir={course.rtl ? 'rtl' : 'ltr'}
-                    onClick={hasHanzi ? () => openHanziInsight(false) : undefined}
-                    title={hasHanzi ? 'Makna & Hanzi mirip' : undefined}
-                  >
-                    {question.target}
-                  </button>
-                  <div className="prompt-sub-row">
-                    <span className="prompt-meaning">{question.meaning}</span>
-                    <button
-                      type="button"
-                      className={`mini-audio-btn ${isSpeaking ? 'speaking' : ''}`}
-                      onClick={() => handleSpeak(false)}
-                      aria-label="Putar suara"
-                    >
-                      <SpeakerIcon size={16} active={isSpeaking} />
-                    </button>
-                    {renderHintButton()}
-                  </div>
-                  {renderHintTray()}
-                </>
-              ) : (
-                <>
-                  <div className="prompt-meaning-lg">{question.meaning}</div>
-                  {question.reading && <div className="study-reading">{question.reading}</div>}
-                  <div className="audio-bar compact">
-                    <button
-                      type="button"
-                      className={`audio-btn primary ${isSpeaking ? 'speaking' : ''}`}
-                      onClick={() => handleSpeak(false)}
-                    >
-                      <SpeakerIcon size={17} active={isSpeaking} />
-                      <span>AI</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="audio-btn"
-                      onClick={() => handleSpeak(true)}
-                    >
-                      <SlowSpeakerIcon size={16} />
-                      <span>0.65x</span>
-                    </button>
-                    {renderHintButton()}
-                  </div>
-                  {renderHintTray()}
-                </>
-              )}
-            </div>
-          )}
-
-          {(question.type === 'choice' || question.type === 'listening') && question.options && (
-            <div className="options-grid">
-              {question.options.map((opt) => {
-                const isSelected = selectedOption === opt;
-                const isCorrectOpt = status !== 'idle' && opt === question.answer;
-                const isWrongSelected = status === 'wrong' && isSelected && opt !== question.answer;
-                const isEliminated = status === 'idle' && eliminatedOptions.has(opt);
-                const optReading = GLYPH_READINGS[opt];
-                const showOptReading = Boolean(optReading) && (hintLevel >= 3 || status !== 'idle');
-
-                return (
-                  <button
-                    key={opt}
-                    type="button"
-                    className={`option-card ${isSelected ? 'selected' : ''} ${isCorrectOpt ? 'correct' : ''} ${isWrongSelected ? 'wrong' : ''} ${isEliminated ? 'eliminated' : ''}`}
-                    style={{ fontFamily: course.fontFamily }}
-                    disabled={status !== 'idle' || isEliminated}
-                    onClick={() => {
-                      playTap();
-                      setSelectedOption(opt);
-                    }}
-                  >
-                    <span className="option-main">{opt}</span>
-                    {showOptReading && <span className="option-sub">{optReading}</span>}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {question.type === 'builder' && question.tiles && (
-            <div className="builder-wrap">
-              <div
-                className={`builder-slot ${status !== 'idle' ? `is-${status}` : ''}`}
-                dir={course.rtl ? 'rtl' : 'ltr'}
-              >
-                {builtIndices.length === 0 ? (
-                  <span className="slot-placeholder">—</span>
+            ) : (
+              <div className="prompt-hero">
+                {question.type === 'choice' ? (
+                  <>
+                    {hasHanzi ? (
+                      <button
+                        type="button"
+                        className={`prompt-glyph ${targetSizeClass} clickable-hanzi`}
+                        style={{ fontFamily: course.fontFamily }}
+                        dir={course.rtl ? 'rtl' : 'ltr'}
+                        onClick={() => openHanziInsight(false)}
+                        title="Makna & Hanzi mirip"
+                      >
+                        {renderTargetContent()}
+                      </button>
+                    ) : (
+                      <div
+                        className={`prompt-glyph ${targetSizeClass} ${blankCount > 0 ? 'has-blank' : ''}`}
+                        style={{ fontFamily: course.fontFamily }}
+                        dir={course.rtl ? 'rtl' : 'ltr'}
+                      >
+                        {renderTargetContent()}
+                      </div>
+                    )}
+                    <div className="prompt-sub-row">
+                      {question.meaning && (
+                        <span className="prompt-meaning">{question.meaning}</span>
+                      )}
+                      <button
+                        type="button"
+                        className={`mini-audio-btn ${isSpeaking ? 'speaking' : ''}`}
+                        onClick={() => handleSpeak(false)}
+                        aria-label="Putar suara"
+                      >
+                        <SpeakerIcon size={16} active={isSpeaking} />
+                      </button>
+                      {renderHintButton()}
+                    </div>
+                    {status === 'idle' && renderHintTray()}
+                  </>
                 ) : (
-                  builtIndices.map((tileIdx) => (
-                    <button
-                      key={`picked-${tileIdx}`}
-                      type="button"
-                      className="tile-chip picked"
-                      style={{ fontFamily: course.fontFamily }}
-                      onClick={() => toggleTile(tileIdx)}
-                    >
-                      <span>{question.tiles![tileIdx]}</span>
-                    </button>
-                  ))
+                  <>
+                    <div className="prompt-meaning-lg">{question.meaning}</div>
+                    {question.reading && <div className="study-reading">{question.reading}</div>}
+                    <div className="audio-bar compact">
+                      <button
+                        type="button"
+                        className={`audio-btn primary ${isSpeaking ? 'speaking' : ''}`}
+                        onClick={() => handleSpeak(false)}
+                      >
+                        <SpeakerIcon size={17} active={isSpeaking} />
+                        <span>AI</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="audio-btn"
+                        onClick={() => handleSpeak(true)}
+                      >
+                        <SlowSpeakerIcon size={16} />
+                        <span>0.65x</span>
+                      </button>
+                      {renderHintButton()}
+                    </div>
+                    {status === 'idle' && renderHintTray()}
+                  </>
                 )}
               </div>
+            )}
 
-              <div className="tiles-bank" dir={course.rtl ? 'rtl' : 'ltr'}>
-                {question.tiles.map((tile, idx) => {
-                  const used = builtIndices.includes(idx);
-                  const isHintNext = idx === nextBuilderHintIdx && status === 'idle';
-                  const tileReading = GLYPH_READINGS[tile];
-                  const showTileReading = Boolean(tileReading) && (hintLevel >= 1 || status !== 'idle');
+            {(question.type === 'choice' || question.type === 'listening') && question.options && (
+              <div className={`options-grid ${hasLongOptions ? 'is-single-col' : ''}`}>
+                {question.options.map((opt) => {
+                  const isSelected = selectedOption === opt;
+                  const isCorrectOpt = status !== 'idle' && opt === question.answer;
+                  const isWrongSelected = status === 'wrong' && isSelected && opt !== question.answer;
+                  const isEliminated = status === 'idle' && eliminatedOptions.has(opt);
+                  const isLongOpt = Array.from(opt.trim()).length > 16 || /\s/.test(opt.trim());
+                  const optReading = GLYPH_READINGS[opt];
+                  const showOptReading = Boolean(optReading) && (hintLevel >= 3 || status !== 'idle');
 
                   return (
                     <button
-                      key={`tile-${idx}`}
+                      key={opt}
                       type="button"
-                      className={`tile-chip ${used ? 'used' : ''} ${isHintNext ? 'hint-glow' : ''}`}
+                      className={`option-card ${isLongOpt ? 'is-long-opt' : ''} ${isSelected ? 'selected' : ''} ${isCorrectOpt ? 'correct' : ''} ${isWrongSelected ? 'wrong' : ''} ${isEliminated ? 'eliminated' : ''}`}
                       style={{ fontFamily: course.fontFamily }}
-                      disabled={used || status !== 'idle'}
-                      onClick={() => toggleTile(idx)}
+                      disabled={status !== 'idle' || isEliminated}
+                      onClick={() => {
+                        playTap();
+                        setSelectedOption(opt);
+                      }}
                     >
-                      <span>{tile}</span>
-                      {showTileReading && <span className="tile-sub">{tileReading}</span>}
+                      <span className="option-main">{opt}</span>
+                      {showOptReading && <span className="option-sub">{optReading}</span>}
                     </button>
                   );
                 })}
               </div>
-            </div>
-          )}
+            )}
+
+            {question.type === 'builder' && question.tiles && (
+              <div className="builder-wrap">
+                {builtIndices.length > 0 && status === 'idle' && (
+                  <div className="builder-head">
+                    <button
+                      type="button"
+                      className="builder-reset-btn"
+                      onClick={() => {
+                        playTap();
+                        setBuiltIndices([]);
+                      }}
+                    >
+                      Reset
+                    </button>
+                  </div>
+                )}
+                <div
+                  className={`builder-slot ${status !== 'idle' ? `is-${status}` : ''}`}
+                  dir={course.rtl ? 'rtl' : 'ltr'}
+                >
+                  {builtIndices.length === 0 ? (
+                    <span className="slot-placeholder">Ketuk kata di bawah untuk menyusun</span>
+                  ) : (
+                    builtIndices.map((tileIdx) => (
+                      <button
+                        key={`picked-${tileIdx}`}
+                        type="button"
+                        className="tile-chip picked"
+                        style={{ fontFamily: course.fontFamily }}
+                        onClick={() => toggleTile(tileIdx)}
+                      >
+                        <span>{question.tiles![tileIdx]}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+
+                <div className="tiles-bank" dir={course.rtl ? 'rtl' : 'ltr'}>
+                  {question.tiles.map((tile, idx) => {
+                    const used = builtIndices.includes(idx);
+                    const isHintNext = idx === nextBuilderHintIdx && status === 'idle';
+                    const tileReading = GLYPH_READINGS[tile];
+                    const showTileReading = Boolean(tileReading) && (hintLevel >= 1 || status !== 'idle');
+
+                    return (
+                      <button
+                        key={`tile-${idx}`}
+                        type="button"
+                        className={`tile-chip ${used ? 'used' : ''} ${isHintNext ? 'hint-glow' : ''}`}
+                        style={{ fontFamily: course.fontFamily }}
+                        disabled={used || status !== 'idle'}
+                        onClick={() => toggleTile(idx)}
+                      >
+                        <span>{tile}</span>
+                        {showTileReading && <span className="tile-sub">{tileReading}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {renderExplanationCard()}
+          </div>
         </div>
       )}
 
@@ -591,7 +703,11 @@ export const LessonStage: React.FC<LessonStageProps> = ({
           )}
           {status === 'wrong' && (
             <span className="fb-badge err">
-              {isWriting && score !== null ? `${score}%` : question.answer || 'Coba lagi'}
+              {isWriting && score !== null
+                ? `${score}%`
+                : question.answer
+                  ? `Jawaban: ${question.answer}`
+                  : 'Coba lagi'}
             </span>
           )}
         </div>
