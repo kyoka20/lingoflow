@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Course, Question, Stroke } from '../types';
 import { GLYPH_READINGS } from '../data/curriculum';
-import { WritingCanvas } from './WritingCanvas';
+import { WritingCanvas, WritingGridMode } from './WritingCanvas';
 import { LightbulbIcon, MicIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
 import {
   isSpeechRecognitionSupported,
@@ -20,13 +20,26 @@ interface LessonStageProps {
   onNext: () => void;
 }
 
+const GRID_MODE_KEY = 'lingoflow_grid_mode';
+
+function loadGridMode(): WritingGridMode {
+  try {
+    const raw = Number(localStorage.getItem(GRID_MODE_KEY));
+    if (raw === 1 || raw === 6 || raw === 9) return raw;
+  } catch {
+    // ignore
+  }
+  return 6; // Default 6x Tianzige muscle-memory drill (2 rows x 3 cols)
+}
+
 export const LessonStage: React.FC<LessonStageProps> = ({
   course,
   question,
   onResult,
   onNext,
 }) => {
-  const [strokes, setStrokes] = useState<Stroke[]>([]);
+  const [gridMode, setGridMode] = useState<WritingGridMode>(loadGridMode);
+  const [cells, setCells] = useState<Stroke[][]>(() => Array.from({ length: loadGridMode() }, () => []));
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [builtIndices, setBuiltIndices] = useState<number[]>([]);
   const [status, setStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
@@ -47,7 +60,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
 
   // Reset local state on question change
   useEffect(() => {
-    setStrokes([]);
+    setCells(Array.from({ length: gridMode }, () => []));
     setSelectedOption(null);
     setBuiltIndices([]);
     setStatus('idle');
@@ -150,28 +163,47 @@ export const LessonStage: React.FC<LessonStageProps> = ({
     return joined.join(course.id === 'en' ? ' ' : '');
   }, [builtIndices, question.tiles, course.id]);
 
+  const handleChangeGridMode = (nextMode: WritingGridMode) => {
+    setGridMode(nextMode);
+    try {
+      localStorage.setItem(GRID_MODE_KEY, String(nextMode));
+    } catch {
+      // ignore
+    }
+    setCells((prev) =>
+      Array.from({ length: nextMode }, (_, i) => prev[i] || [])
+    );
+  };
+
   const canCheck = useMemo(() => {
     if (status !== 'idle') return false;
-    if (question.type === 'writing') return strokes.length > 0;
+    if (question.type === 'writing') return cells.some((c) => c.length > 0);
     if (question.type === 'choice' || question.type === 'listening') return selectedOption !== null;
     if (question.type === 'builder') return builtIndices.length > 0;
     return false;
-  }, [status, question.type, strokes.length, selectedOption, builtIndices.length]);
+  }, [status, question.type, cells, selectedOption, builtIndices.length]);
 
   const handleCheck = () => {
     if (!canCheck) return;
 
     if (question.type === 'writing') {
-      const res = evaluateWriting(strokes, question.target, course.fontFamily);
-      setScore(res.score);
-      setStatus(res.passed ? 'correct' : 'wrong');
-      if (res.passed) {
+      const filledCells = cells.filter((c) => c.length > 0);
+      const evals = filledCells.map((st) => evaluateWriting(st, question.target, course.fontFamily));
+      const avgScore = Math.round(evals.reduce((acc, e) => acc + e.score, 0) / Math.max(1, evals.length));
+      // Small encouragement bonus when user drills multiple boxes for muscle memory
+      const drillBonus = Math.min(8, Math.max(0, filledCells.length - 1) * 2);
+      const finalScore = Math.min(100, avgScore + drillBonus);
+      const passed = finalScore >= 62;
+
+      setScore(finalScore);
+      setStatus(passed ? 'correct' : 'wrong');
+      if (passed) {
         playCorrect();
         speakAI(speechText, course.langCode, course.ttsCode, false);
       } else {
         playWrong();
       }
-      onResult(res.passed, res.score);
+      onResult(passed, finalScore);
       return;
     }
 
@@ -195,7 +227,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
 
   const handleRetryWriting = () => {
     playTap();
-    setStrokes([]);
+    setCells(Array.from({ length: gridMode }, () => []));
     setStatus('idle');
     setScore(null);
   };
@@ -324,8 +356,10 @@ export const LessonStage: React.FC<LessonStageProps> = ({
             <WritingCanvas
               target={question.target}
               fontFamily={course.fontFamily}
-              strokes={strokes}
-              onChangeStrokes={setStrokes}
+              cells={cells}
+              gridMode={gridMode}
+              onChangeGridMode={handleChangeGridMode}
+              onChangeCells={setCells}
               disabled={status !== 'idle'}
               status={status}
             />
