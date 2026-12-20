@@ -1,4 +1,4 @@
-export type CourseId = 'ja' | 'ko' | 'ar' | 'en';
+export type CourseId = 'zh' | 'en' | 'ja' | 'ko';
 
 export type QuestionType = 'writing' | 'choice' | 'listening' | 'builder';
 

@@ -41,7 +41,7 @@ function loadProgress(): ProgressState {
 }
 
 export default function App() {
-  const [courseId, setCourseId] = useState<CourseId>('ja');
+  const [courseId, setCourseId] = useState<CourseId>('zh');
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 960 : true
   );

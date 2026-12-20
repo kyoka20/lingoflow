@@ -47,11 +47,15 @@ function scoreVoice(voice: SpeechSynthesisVoice, langCode: string): number {
   if (name.includes('neural')) score += 45;
   if (name.includes('microsoft')) score += 20;
   if (
+    name.includes('xiaoxiao') ||
+    name.includes('yunxi') ||
+    name.includes('tingting') ||
+    name.includes('yaoyao') ||
+    name.includes('普通话') ||
     name.includes('kyoko') ||
-    name.includes('o-ren') ||
     name.includes('yuna') ||
     name.includes('samantha') ||
-    name.includes('maged') ||
+    name.includes('aria') ||
     name.includes('nanami') ||
     name.includes('sunhi')
   ) {
