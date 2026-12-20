@@ -3,6 +3,7 @@ import {
   FEATURED_INSIGHT_CHARS,
   HANZI_INSIGHTS,
   getHanziInsight,
+  getHanziShortInfo,
 } from '../data/hanziInsights';
 import { CloseIcon, HistoryIcon, InfoCircleIcon, SpeakerIcon } from './Icons';
 import { speakAI } from '../utils/aiVoice';
@@ -68,11 +69,12 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
 
   if (!open) return null;
 
+  const isSingleChar = initialChars.length === 1;
   const isInitial = initialChars.includes(activeChar);
   const insight = getHanziInsight(
     activeChar,
-    isInitial ? fallbackPinyin : undefined,
-    isInitial ? fallbackMeaning : undefined
+    isInitial && isSingleChar ? fallbackPinyin : undefined,
+    isInitial && isSingleChar ? fallbackMeaning : undefined
   );
 
   const deepText =
@@ -137,7 +139,7 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
             <div className="insight-section-label">Terakhir Dilihat</div>
             <div className="insight-chip-grid">
               {history.map((ch) => {
-                const info = HANZI_INSIGHTS[ch];
+                const info = getHanziShortInfo(ch);
                 return (
                   <button
                     key={ch}
@@ -147,8 +149,8 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
                   >
                     <span className="sim-glyph">{ch}</span>
                     <span className="sim-meta">
-                      <strong>{info?.pinyin || ''}</strong>
-                      <span>{info?.meaning || 'Lihat makna'}</span>
+                      <strong>{info.pinyin}</strong>
+                      <span>{info.meaning}</span>
                     </span>
                   </button>
                 );
@@ -178,6 +180,29 @@ export const HanziInsightModal: React.FC<HanziInsightModalProps> = ({
           </div>
         ) : (
           <div className="insight-body">
+            {initialChars.length > 1 && (
+              <div className="insight-word-breakdown" aria-label="Arti per Hanzi">
+                {initialChars.map((ch, idx) => {
+                  const info = getHanziShortInfo(ch);
+                  const isActive = activeChar === ch;
+                  return (
+                    <button
+                      key={`${ch}-${idx}`}
+                      type="button"
+                      className={`breakdown-chip ${isActive ? 'active' : ''}`}
+                      onClick={() => openChar(ch)}
+                    >
+                      <span className="breakdown-glyph">{ch}</span>
+                      <span className="breakdown-meta">
+                        <span className="breakdown-pinyin">{info.pinyin}</span>
+                        <span className="breakdown-meaning">{info.meaning}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             <div className="insight-hero">
               <div className="insight-glyph">{insight.char}</div>
               <div className="insight-hero-info">

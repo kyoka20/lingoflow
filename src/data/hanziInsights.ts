@@ -1,4 +1,5 @@
 import { GLYPH_READINGS } from './curriculum';
+import { HANZI_DICT } from './hanziDict';
 
 export interface HanziPart {
   glyph: string;
@@ -1105,17 +1106,39 @@ export const HANZI_INSIGHTS: Record<string, HanziInsight> = {
   },
 };
 
+export function getHanziShortInfo(
+  char: string,
+  fallbackPinyin?: string,
+  fallbackMeaning?: string
+): { pinyin: string; meaning: string } {
+  const full = HANZI_INSIGHTS[char];
+  if (full) return { pinyin: full.pinyin, meaning: full.meaning };
+
+  const dict = HANZI_DICT[char];
+  if (dict) return { pinyin: dict.pinyin, meaning: dict.meaning };
+
+  return {
+    pinyin: fallbackPinyin || GLYPH_READINGS[char] || '',
+    meaning: fallbackMeaning || 'Karakter Hanzi',
+  };
+}
+
 export function getHanziInsight(char: string, fallbackPinyin?: string, fallbackMeaning?: string): HanziInsight {
   if (HANZI_INSIGHTS[char]) return HANZI_INSIGHTS[char];
 
-  // Secondary lookup from GLYPH_READINGS so pinyin is never blank
-  const lookupPinyin = fallbackPinyin || GLYPH_READINGS[char] || '';
+  // Look up concise per-character meaning & pinyin before falling back to word-level hints
+  const dict = HANZI_DICT[char];
+  const lookupPinyin = dict?.pinyin || fallbackPinyin || GLYPH_READINGS[char] || '';
+  const lookupMeaning = dict?.meaning || fallbackMeaning || 'Karakter Hanzi';
+
   return {
     char,
     pinyin: lookupPinyin,
-    meaning: fallbackMeaning || 'Karakter Hanzi',
+    meaning: lookupMeaning,
     parts: [{ glyph: char, label: 'Bentuk utuh' }],
-    logic: `Perhatikan struktur utama dan keseimbangan radikal pada karakter "${char}" agar mudah dibedakan.`,
+    logic: dict
+      ? `"${char}" (${dict.pinyin}) berarti "${dict.meaning}". Perhatikan struktur utama dan radikalnya agar mudah diingat.`
+      : `Perhatikan struktur utama dan keseimbangan radikal pada karakter "${char}" agar mudah dibedakan.`,
     similar: [
       { char: '大', pinyin: 'dà', meaning: 'Besar', diff: 'Orang merentangkan tangan' },
       { char: '家', pinyin: 'jiā', meaning: 'Rumah', diff: 'Atap 宀 + ternak 豕' },
