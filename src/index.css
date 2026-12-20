@@ -658,13 +658,157 @@ button:disabled {
 
 .option-card {
   min-height: 62px;
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-radius: 15px;
   background: var(--surface);
   border: 2px solid var(--border);
   font-size: 19px;
   font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   transition: all 0.15s ease;
+}
+
+.option-sub {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.option-card.eliminated {
+  opacity: 0.24;
+  text-decoration: line-through;
+  border-style: dashed;
+}
+
+/* Interactive Progressive Hint Button & Tray */
+.hint-btn {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1.5px solid #fde68a;
+  gap: 7px;
+}
+
+.hint-btn:hover:not(:disabled) {
+  background: #fef3c7;
+}
+
+.hint-btn.lit {
+  background: #fef3c7;
+  border-color: var(--amber);
+}
+
+.hint-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.hint-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: #fcd34d;
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+
+.hint-dot.on {
+  background: #d97706;
+  transform: scale(1.15);
+}
+
+.hint-tray {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  animation: fadeSlideIn 0.18s ease;
+}
+
+.hint-tray.compact {
+  margin-top: 0;
+}
+
+.hint-pill {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hint-pill.pinyin {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.hint-tone {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.hint-pill.memory {
+  background: #fffbeb;
+  color: #92400e;
+  border: 1px solid #fde68a;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.hint-meaning {
+  font-weight: 800;
+}
+
+.tile-chip {
+  min-width: 48px;
+  padding: 8px 15px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  font-size: 18px;
+  font-weight: 700;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  transition: all 0.14s ease;
+}
+
+.tile-sub {
+  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--blue);
+}
+
+.tile-chip.hint-glow {
+  border-color: var(--amber);
+  background: #fffbeb;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+}
+
+@keyframes fadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .option-card:hover:not(:disabled) {
@@ -732,17 +876,6 @@ button:disabled {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
-}
-
-.tile-chip {
-  min-width: 48px;
-  padding: 10px 16px;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 2px solid var(--border);
-  font-size: 18px;
-  font-weight: 700;
-  transition: all 0.14s ease;
 }
 
 .tile-chip.picked {

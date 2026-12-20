@@ -21,6 +21,10 @@ export interface Question {
   tiles?: string[];
   /** Number of strokes hint for writing */
   strokes?: number;
+  /** Short tone/phonetic tag e.g. 'Nada 2 ↗' */
+  tone?: string;
+  /** Ultra-short visual mnemonic or learning tip */
+  mnemonic?: string;
 }
 
 export interface Lesson {

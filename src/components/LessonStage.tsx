@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Course, Question, Stroke } from '../types';
+import { GLYPH_READINGS } from '../data/curriculum';
 import { WritingCanvas } from './WritingCanvas';
-import { MicIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
+import { LightbulbIcon, MicIcon, SlowSpeakerIcon, SpeakerIcon } from './Icons';
 import {
   isSpeechRecognitionSupported,
   listenPronunciation,
@@ -30,6 +31,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
   const [builtIndices, setBuiltIndices] = useState<number[]>([]);
   const [status, setStatus] = useState<'idle' | 'correct' | 'wrong'>('idle');
   const [score, setScore] = useState<number | null>(null);
+  const [hintLevel, setHintLevel] = useState<number>(0); // 0..3 progressive hint
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
   const [isListeningMic, setIsListeningMic] = useState<boolean>(false);
   const [micMatch, setMicMatch] = useState<'idle' | 'ok' | 'miss'>('idle');
@@ -37,18 +39,20 @@ export const LessonStage: React.FC<LessonStageProps> = ({
 
   const speechText = question.speechText || question.target;
   const micSupported = useMemo(() => isSpeechRecognitionSupported(), []);
+  const maxHint = question.type === 'writing' ? 2 : 3;
 
   useEffect(() => {
     return subscribeSpeaking(setIsSpeaking);
   }, []);
 
-  // Reset local state on question change & auto-pronounce for listening/writing
+  // Reset local state on question change
   useEffect(() => {
     setStrokes([]);
     setSelectedOption(null);
     setBuiltIndices([]);
     setStatus('idle');
     setScore(null);
+    setHintLevel(0);
     setMicMatch('idle');
     setIsListeningMic(false);
     stopMicRef.current?.();
@@ -68,8 +72,50 @@ export const LessonStage: React.FC<LessonStageProps> = ({
     };
   }, [question.id, question.type, speechText, course.langCode, course.ttsCode]);
 
+  // Deterministic 50/50 eliminated options for Hint Level 3
+  const eliminatedOptions = useMemo<Set<string>>(() => {
+    if (hintLevel < 3 || !question.options || !question.answer) return new Set();
+    const wrongs = question.options.filter((o) => o !== question.answer);
+    return new Set(wrongs.slice(0, Math.min(2, Math.max(0, wrongs.length - 1))));
+  }, [hintLevel, question.options, question.answer]);
+
+  // Next expected tile index for builder Hint Level 3
+  const nextBuilderHintIdx = useMemo<number | null>(() => {
+    if (hintLevel < 3 || question.type !== 'builder' || !question.tiles || !question.answer) {
+      return null;
+    }
+    const targetParts =
+      course.id === 'en' ? question.answer.split(' ') : null;
+    if (targetParts) {
+      const nextWord = targetParts[builtIndices.length];
+      if (!nextWord) return null;
+      const idx = question.tiles.findIndex(
+        (t, i) => t === nextWord && !builtIndices.includes(i)
+      );
+      return idx >= 0 ? idx : null;
+    }
+    // For CJK tiles: match prefix of remaining answer
+    const currentStr = builtIndices.map((i) => question.tiles![i]).join('');
+    if (!question.answer.startsWith(currentStr)) return null;
+    const rem = question.answer.slice(currentStr.length);
+    const idx = question.tiles.findIndex(
+      (t, i) => !builtIndices.includes(i) && rem.startsWith(t)
+    );
+    return idx >= 0 ? idx : null;
+  }, [hintLevel, question.type, question.tiles, question.answer, builtIndices, course.id]);
+
   const handleSpeak = (slow = false) => {
     speakAI(speechText, course.langCode, course.ttsCode, slow);
+  };
+
+  const handleHintClick = () => {
+    playTap();
+    const next = Math.min(maxHint, hintLevel + 1);
+    setHintLevel(next);
+    if (next === 1) {
+      // Reinforce audio slowly when user asks for first hint
+      speakAI(speechText, course.langCode, course.ttsCode, true);
+    }
   };
 
   const handleMicToggle = () => {
@@ -101,9 +147,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
   const builtAnswer = useMemo(() => {
     if (!question.tiles) return '';
     const joined = builtIndices.map((idx) => question.tiles![idx]);
-    // Use space for multi-word English sentences, compact join for CJK/Arabic tiles
-    const needsSpace = course.id === 'en';
-    return joined.join(needsSpace ? ' ' : '');
+    return joined.join(course.id === 'en' ? ' ' : '');
   }, [builtIndices, question.tiles, course.id]);
 
   const canCheck = useMemo(() => {
@@ -168,6 +212,48 @@ export const LessonStage: React.FC<LessonStageProps> = ({
 
   const isWriting = question.type === 'writing';
 
+  const renderHintButton = () => (
+    <button
+      type="button"
+      className={`audio-btn hint-btn ${hintLevel > 0 ? 'lit' : ''}`}
+      onClick={handleHintClick}
+      disabled={hintLevel >= maxHint || status !== 'idle'}
+      aria-label="Hint"
+      title="Hint"
+    >
+      <LightbulbIcon size={16} lit={hintLevel > 0} />
+      <span className="hint-dots" aria-hidden="true">
+        {Array.from({ length: maxHint }).map((_, i) => (
+          <span key={i} className={`hint-dot ${i < hintLevel ? 'on' : ''}`} />
+        ))}
+      </span>
+    </button>
+  );
+
+  const renderHintTray = () => {
+    if (hintLevel === 0) return null;
+    return (
+      <div className="hint-tray" role="status">
+        {/* Level 1: Spill Pinyin / Fonetik + Tone */}
+        {hintLevel >= 1 && (question.reading || question.tone) && (
+          <div className="hint-pill pinyin">
+            {question.reading && <span className="hint-pinyin">{question.reading}</span>}
+            {question.tone && <span className="hint-tone">{question.tone}</span>}
+          </div>
+        )}
+        {/* Level 2: Spill Arti + Visual Mnemonic */}
+        {hintLevel >= 2 && (question.mnemonic || question.meaning) && (
+          <div className="hint-pill memory">
+            {question.type === 'listening' && (
+              <strong className="hint-meaning">{question.meaning} · </strong>
+            )}
+            <span>{question.mnemonic || question.meaning}</span>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className={`lesson-stage ${isWriting ? 'is-split' : 'is-single'}`}>
       {isWriting ? (
@@ -186,10 +272,18 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                 {question.reading && <div className="study-reading">{question.reading}</div>}
                 <div className="study-meaning">{question.meaning}</div>
                 {question.strokes && (
-                  <div className="stroke-badge">{question.strokes} goresan</div>
+                  <div className="stroke-badge">
+                    {question.strokes} goresan{question.tone ? ` · ${question.tone}` : ''}
+                  </div>
                 )}
               </div>
             </div>
+
+            {hintLevel >= 1 && question.mnemonic && (
+              <div className="hint-tray compact">
+                <div className="hint-pill memory">{question.mnemonic}</div>
+              </div>
+            )}
 
             <div className="audio-bar">
               <button
@@ -211,6 +305,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                 <SlowSpeakerIcon size={17} />
                 <span>0.65x</span>
               </button>
+              {question.mnemonic && renderHintButton()}
               {micSupported && (
                 <button
                   type="button"
@@ -248,15 +343,21 @@ export const LessonStage: React.FC<LessonStageProps> = ({
               >
                 <SpeakerIcon size={34} active={isSpeaking} />
               </button>
-              <button
-                type="button"
-                className="audio-btn"
-                onClick={() => handleSpeak(true)}
-                aria-label="Suara lambat"
-              >
-                <SlowSpeakerIcon size={16} />
-                <span>0.65x</span>
-              </button>
+
+              <div className="audio-bar compact">
+                <button
+                  type="button"
+                  className="audio-btn"
+                  onClick={() => handleSpeak(true)}
+                  aria-label="Suara lambat"
+                >
+                  <SlowSpeakerIcon size={16} />
+                  <span>0.65x</span>
+                </button>
+                {renderHintButton()}
+              </div>
+
+              {renderHintTray()}
             </div>
           ) : (
             <div className="prompt-hero">
@@ -279,7 +380,9 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                     >
                       <SpeakerIcon size={16} active={isSpeaking} />
                     </button>
+                    {renderHintButton()}
                   </div>
+                  {renderHintTray()}
                 </>
               ) : (
                 <>
@@ -302,7 +405,9 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                       <SlowSpeakerIcon size={16} />
                       <span>0.65x</span>
                     </button>
+                    {renderHintButton()}
                   </div>
+                  {renderHintTray()}
                 </>
               )}
             </div>
@@ -314,19 +419,24 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                 const isSelected = selectedOption === opt;
                 const isCorrectOpt = status !== 'idle' && opt === question.answer;
                 const isWrongSelected = status === 'wrong' && isSelected && opt !== question.answer;
+                const isEliminated = status === 'idle' && eliminatedOptions.has(opt);
+                const optReading = GLYPH_READINGS[opt];
+                const showOptReading = Boolean(optReading) && (hintLevel >= 3 || status !== 'idle');
+
                 return (
                   <button
                     key={opt}
                     type="button"
-                    className={`option-card ${isSelected ? 'selected' : ''} ${isCorrectOpt ? 'correct' : ''} ${isWrongSelected ? 'wrong' : ''}`}
+                    className={`option-card ${isSelected ? 'selected' : ''} ${isCorrectOpt ? 'correct' : ''} ${isWrongSelected ? 'wrong' : ''} ${isEliminated ? 'eliminated' : ''}`}
                     style={{ fontFamily: course.fontFamily }}
-                    disabled={status !== 'idle'}
+                    disabled={status !== 'idle' || isEliminated}
                     onClick={() => {
                       playTap();
                       setSelectedOption(opt);
                     }}
                   >
-                    {opt}
+                    <span className="option-main">{opt}</span>
+                    {showOptReading && <span className="option-sub">{optReading}</span>}
                   </button>
                 );
               })}
@@ -350,7 +460,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                       style={{ fontFamily: course.fontFamily }}
                       onClick={() => toggleTile(tileIdx)}
                     >
-                      {question.tiles![tileIdx]}
+                      <span>{question.tiles![tileIdx]}</span>
                     </button>
                   ))
                 )}
@@ -359,16 +469,21 @@ export const LessonStage: React.FC<LessonStageProps> = ({
               <div className="tiles-bank" dir={course.rtl ? 'rtl' : 'ltr'}>
                 {question.tiles.map((tile, idx) => {
                   const used = builtIndices.includes(idx);
+                  const isHintNext = idx === nextBuilderHintIdx && status === 'idle';
+                  const tileReading = GLYPH_READINGS[tile];
+                  const showTileReading = Boolean(tileReading) && (hintLevel >= 1 || status !== 'idle');
+
                   return (
                     <button
                       key={`tile-${idx}`}
                       type="button"
-                      className={`tile-chip ${used ? 'used' : ''}`}
+                      className={`tile-chip ${used ? 'used' : ''} ${isHintNext ? 'hint-glow' : ''}`}
                       style={{ fontFamily: course.fontFamily }}
                       disabled={used || status !== 'idle'}
                       onClick={() => toggleTile(idx)}
                     >
-                      {tile}
+                      <span>{tile}</span>
+                      {showTileReading && <span className="tile-sub">{tileReading}</span>}
                     </button>
                   );
                 })}
