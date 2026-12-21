@@ -4,13 +4,14 @@ import { COURSES, findCourse } from './data/curriculum';
 import { Sidebar } from './components/Sidebar';
 import { LessonStage } from './components/LessonStage';
 import { FreeCanvasPanel } from './components/FreeCanvasPanel';
+import { SearchModal } from './components/SearchModal';
 import {
   BoltIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  FlameIcon,
   RightCanvasToggleIcon,
+  SearchIcon,
   SidebarToggleIcon,
   VolumeMuteIcon,
 } from './components/Icons';
@@ -99,6 +100,22 @@ export default function App() {
   const [qIndex, setQIndex] = useState<number>(0);
   const [sessionScores, setSessionScores] = useState<number[]>([]);
   const [lessonDone, setLessonDone] = useState<boolean>(false);
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [customSearchQuestion, setCustomSearchQuestion] = useState<Question | null>(null);
+  const [pinnedQuestionId, setPinnedQuestionId] = useState<string | null>(null);
+
+  // Global Cmd/Ctrl+K shortcut to open interactive search
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setOpenMenu('none');
+        setSearchOpen((v) => !v);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   // Close dropdown menus on outside click or Escape key
   useEffect(() => {
@@ -136,6 +153,14 @@ export default function App() {
   }, [allCourseQuestions, progress.weakItems]);
 
   const activeLessonMeta: Lesson = useMemo(() => {
+    if (activeLessonId === '__search_hanzi__' && customSearchQuestion) {
+      return {
+        id: '__search_hanzi__',
+        title: `Tulis: ${customSearchQuestion.target}`,
+        badge: 'writing',
+        questions: [customSearchQuestion],
+      };
+    }
     if (activeLessonId === '__review__' && weakQuestions.length > 0) {
       return {
         id: '__review__',
@@ -153,7 +178,7 @@ export default function App() {
       };
     }
     return allLessons.find((l) => l.id === activeLessonId) || allLessons[0];
-  }, [activeLessonId, allLessons, allCourseQuestions, weakQuestions]);
+  }, [activeLessonId, allLessons, allCourseQuestions, weakQuestions, customSearchQuestion]);
 
   // Find parent unit of current lesson so Dropdown #1 always offers deep topic selection
   const activeUnit = useMemo(() => {
@@ -206,6 +231,15 @@ export default function App() {
     let shouldShuffle = true;
     let cap: number | undefined = undefined;
 
+    if (activeLessonMeta.id === '__search_hanzi__' && customSearchQuestion) {
+      return adaptQuestionsToMode(
+        [customSearchQuestion],
+        practiceMode === 'mixed' ? 'writing' : practiceMode,
+        allCourseQuestions,
+        'zh'
+      );
+    }
+
     if (activeLessonMeta.id === '__mix__') {
       if (topicId.startsWith('unit:')) {
         const uid = topicId.slice(5);
@@ -234,11 +268,18 @@ export default function App() {
       cap = raw.length > 8 ? 8 : undefined;
     }
 
-    const ordered = shouldShuffle ? shuffle(raw) : [...raw];
+    let ordered = shouldShuffle ? shuffle(raw) : [...raw];
+    if (pinnedQuestionId) {
+      const foundIdx = ordered.findIndex((q) => q.id === pinnedQuestionId);
+      if (foundIdx > 0) {
+        const [picked] = ordered.splice(foundIdx, 1);
+        ordered = [picked, ...ordered];
+      }
+    }
     const sliced = cap ? ordered.slice(0, cap) : ordered;
     return adaptQuestionsToMode(sliced, practiceMode, allCourseQuestions, courseId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeLessonMeta.id, courseId, topicId, practiceMode, sessionSeed]);
+  }, [activeLessonMeta.id, courseId, topicId, practiceMode, sessionSeed, pinnedQuestionId, customSearchQuestion]);
 
   const currentQuestion = sessionQuestions[qIndex] || sessionQuestions[0];
 
@@ -246,6 +287,51 @@ export default function App() {
     stopSpeaking();
     setActiveLessonId(lessonId);
     setTopicId(nextTopic);
+    setCustomSearchQuestion(null);
+    setPinnedQuestionId(null);
+    setOpenMenu('none');
+    setSessionSeed((s) => s + 1);
+    setQIndex(0);
+    setSessionScores([]);
+    setLessonDone(false);
+  };
+
+  const handleSelectSearchHanzi = (char: string, pinyin: string, meaning: string) => {
+    stopSpeaking();
+    const q: Question = {
+      id: `__search_${char}__`,
+      type: 'writing',
+      target: char,
+      reading: pinyin,
+      meaning,
+      speechText: char,
+      mnemonic: `Latihan tulis karakter ${char} (${pinyin}) — ${meaning}`,
+    };
+    setCourseId('zh');
+    setPracticeMode('writing');
+    setCustomSearchQuestion(q);
+    setPinnedQuestionId(null);
+    setActiveLessonId('__search_hanzi__');
+    setTopicId('all');
+    setOpenMenu('none');
+    setSessionSeed((s) => s + 1);
+    setQIndex(0);
+    setSessionScores([]);
+    setLessonDone(false);
+  };
+
+  const handleSelectSearchQuestion = (
+    targetCourseId: CourseId,
+    lessonId: string,
+    questionId: string
+  ) => {
+    stopSpeaking();
+    setCourseId(targetCourseId);
+    setPracticeMode('mixed');
+    setCustomSearchQuestion(null);
+    setPinnedQuestionId(questionId);
+    setActiveLessonId(lessonId);
+    setTopicId('all');
     setOpenMenu('none');
     setSessionSeed((s) => s + 1);
     setQIndex(0);
@@ -257,6 +343,8 @@ export default function App() {
     playTap();
     stopSpeaking();
     setOpenMenu('none');
+    setCustomSearchQuestion(null);
+    setPinnedQuestionId(null);
     if (id.startsWith('lesson:')) {
       const lid = id.slice(7);
       setActiveLessonId(lid);
@@ -338,7 +426,11 @@ export default function App() {
       ? Math.round(sessionScores.reduce((a, b) => a + b, 0) / sessionScores.length)
       : 100;
 
-    if (activeLessonMeta.id !== '__review__' && activeLessonMeta.id !== '__mix__') {
+    if (
+      activeLessonMeta.id !== '__review__' &&
+      activeLessonMeta.id !== '__mix__' &&
+      activeLessonMeta.id !== '__search_hanzi__'
+    ) {
       setProgress((prev) => ({
         ...prev,
         xp: prev.xp + 25,
@@ -426,14 +518,19 @@ export default function App() {
           </div>
 
           <div className="topbar-right">
-            <span className="stat-chip flame" title="Streak">
-              <FlameIcon size={14} />
-              <span>{progress.streak}</span>
-            </span>
-            <span className="stat-chip xp" title="XP">
-              <BoltIcon size={14} />
-              <span>{progress.xp}</span>
-            </span>
+            <button
+              type="button"
+              className={`icon-btn search-trigger-btn ${searchOpen ? 'active' : ''}`}
+              onClick={() => {
+                playTap();
+                setOpenMenu('none');
+                setSearchOpen(true);
+              }}
+              aria-label="Cari materi, pinyin, atau Hanzi"
+              title="Cari (Ctrl/⌘ + K)"
+            >
+              <SearchIcon size={18} />
+            </button>
             <button
               type="button"
               className="icon-btn"
@@ -625,6 +722,13 @@ export default function App() {
         }}
         course={course}
         reference={lessonDone ? undefined : currentQuestion}
+      />
+
+      <SearchModal
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onSelectHanzi={handleSelectSearchHanzi}
+        onSelectQuestion={handleSelectSearchQuestion}
       />
     </div>
   );
