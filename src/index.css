@@ -3071,3 +3071,337 @@ body.is-drawing * {
   background: var(--accent-soft);
   color: var(--accent-dark);
 }
+
+/* ============ Minimal Freestyle Indo -> Pinyin & Hanzi ============ */
+.freestyle-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1.5px solid #a7f3d0;
+  color: var(--accent-dark);
+  font-weight: 700;
+  font-size: 12.5px;
+  transition: all 0.15s ease;
+}
+
+.freestyle-nav-btn:hover {
+  border-color: var(--accent);
+}
+
+.freestyle-nav-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.topbar-freestyle-label {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.freestyle-trigger-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.freestyle-stage {
+  width: 100%;
+  max-width: 620px;
+  margin: auto;
+  padding: 12px 4px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.freestyle-card {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+  overflow: hidden;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.freestyle-card:focus-within {
+  border-color: #cbd5e1;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08);
+}
+
+.freestyle-output {
+  min-height: 156px;
+  padding: 16px 20px 20px;
+  background: linear-gradient(180deg, #fafcff 0%, #ffffff 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.freestyle-output-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+.freestyle-lang-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.03em;
+}
+
+.freestyle-loading-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: fs-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes fs-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.freestyle-offline-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.freestyle-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.freestyle-action-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.freestyle-action-btn:hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.freestyle-action-btn.active {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+
+.freestyle-action-btn.copied {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.freestyle-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0 2px;
+}
+
+.freestyle-pinyin {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: var(--blue);
+  line-height: 1.5;
+  letter-spacing: 0.01em;
+  word-break: break-word;
+}
+
+.freestyle-hanzi {
+  font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.38;
+  word-break: break-word;
+}
+
+.freestyle-hanzi.fs-hanzi-xl {
+  font-size: clamp(32px, 6vw, 44px);
+}
+
+.freestyle-hanzi.fs-hanzi-lg {
+  font-size: clamp(26px, 4.8vw, 34px);
+}
+
+.freestyle-hanzi.fs-hanzi-md {
+  font-size: clamp(21px, 3.8vw, 27px);
+}
+
+.freestyle-hanzi.fs-hanzi-sm {
+  font-size: clamp(18px, 3vw, 22px);
+}
+
+.freestyle-hanzi-char {
+  display: inline;
+  padding: 0 2px;
+  border-radius: 7px;
+  font: inherit;
+  color: inherit;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.freestyle-hanzi-char:hover {
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+}
+
+.freestyle-placeholder {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 0;
+  user-select: none;
+}
+
+.freestyle-placeholder-pinyin {
+  font-size: 14px;
+  font-weight: 500;
+  color: #cbd5e1;
+}
+
+.freestyle-placeholder-hanzi {
+  font-family: 'Noto Sans SC', 'PingFang SC', sans-serif;
+  font-size: 34px;
+  font-weight: 600;
+  color: #e2e8f0;
+  line-height: 1.25;
+}
+
+.freestyle-divider {
+  height: 1px;
+  background: var(--border);
+}
+
+.freestyle-input-wrap {
+  padding: 16px 20px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.freestyle-textarea {
+  width: 100%;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 16.5px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--text);
+  min-height: 52px;
+  max-height: 180px;
+}
+
+.freestyle-textarea::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.freestyle-input-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 24px;
+}
+
+.freestyle-hint {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.freestyle-clear-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.freestyle-clear-btn:hover {
+  background: var(--surface-soft);
+  color: var(--text);
+}
+
+.freestyle-samples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+}
+
+.freestyle-sample-chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.freestyle-sample-chip:hover {
+  background: var(--surface-soft);
+  border-color: #cbd5e1;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  .freestyle-stage {
+    padding: 8px 0 20px;
+  }
+
+  .freestyle-output {
+    min-height: 136px;
+    padding: 14px 16px 16px;
+  }
+
+  .freestyle-input-wrap {
+    padding: 14px 16px 10px;
+  }
+
+  .freestyle-textarea {
+    font-size: 15.5px;
+  }
+}
+

@@ -5,6 +5,7 @@ import { Sidebar } from './components/Sidebar';
 import { LessonStage } from './components/LessonStage';
 import { FreeCanvasPanel } from './components/FreeCanvasPanel';
 import { SearchModal } from './components/SearchModal';
+import { FreestyleComposer } from './components/FreestyleComposer';
 import {
   BoltIcon,
   ChevronDownIcon,
@@ -13,10 +14,12 @@ import {
   RightCanvasToggleIcon,
   SearchIcon,
   SidebarToggleIcon,
+  TranslateIcon,
   VolumeMuteIcon,
 } from './components/Icons';
 import { playComplete, playTap, setSfxMuted } from './utils/sfx';
 import { stopSpeaking } from './utils/aiVoice';
+import { MandarinTranslation } from './utils/indoToMandarin';
 import {
   PracticeMode,
   adaptQuestionsToMode,
@@ -101,16 +104,24 @@ export default function App() {
   const [sessionScores, setSessionScores] = useState<number[]>([]);
   const [lessonDone, setLessonDone] = useState<boolean>(false);
   const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [freestyleOpen, setFreestyleOpen] = useState<boolean>(false);
+  const [freestyleTranslation, setFreestyleTranslation] = useState<MandarinTranslation | null>(null);
   const [customSearchQuestion, setCustomSearchQuestion] = useState<Question | null>(null);
   const [pinnedQuestionId, setPinnedQuestionId] = useState<string | null>(null);
 
-  // Global Cmd/Ctrl+K shortcut to open interactive search
+  // Global Cmd/Ctrl+K (Search) & Cmd/Ctrl+J (Freestyle Indo -> Hanzi) shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setOpenMenu('none');
         setSearchOpen((v) => !v);
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setOpenMenu('none');
+        setSearchOpen(false);
+        stopSpeaking();
+        setFreestyleOpen((v) => !v);
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -285,6 +296,7 @@ export default function App() {
 
   const resetSession = (lessonId: string, nextTopic = 'all') => {
     stopSpeaking();
+    setFreestyleOpen(false);
     setActiveLessonId(lessonId);
     setTopicId(nextTopic);
     setCustomSearchQuestion(null);
@@ -298,6 +310,7 @@ export default function App() {
 
   const handleSelectSearchHanzi = (char: string, pinyin: string, meaning: string) => {
     stopSpeaking();
+    setFreestyleOpen(false);
     const q: Question = {
       id: `__search_${char}__`,
       type: 'writing',
@@ -326,6 +339,7 @@ export default function App() {
     questionId: string
   ) => {
     stopSpeaking();
+    setFreestyleOpen(false);
     setCourseId(targetCourseId);
     setPracticeMode('mixed');
     setCustomSearchQuestion(null);
@@ -470,6 +484,19 @@ export default function App() {
     ? Math.round(sessionScores.reduce((a, b) => a + b, 0) / sessionScores.length)
     : 100;
 
+  const zhCourse = useMemo(() => findCourse('zh'), []);
+  const freestyleRefQuestion = useMemo<Question | undefined>(() => {
+    if (!freestyleTranslation || !freestyleTranslation.hanzi) return undefined;
+    return {
+      id: `__freestyle_${freestyleTranslation.hanzi}__`,
+      type: 'writing',
+      target: freestyleTranslation.hanzi,
+      reading: freestyleTranslation.pinyin,
+      meaning: freestyleTranslation.source,
+      speechText: freestyleTranslation.hanzi,
+    };
+  }, [freestyleTranslation]);
+
   return (
     <div className="app-shell">
       <Sidebar
@@ -479,12 +506,18 @@ export default function App() {
         }}
         activeCourse={course}
         activeLessonId={activeLessonMeta.id}
+        freestyleActive={freestyleOpen}
         progress={progress}
         weakCount={weakQuestions.length}
         onSelectCourse={handleSelectCourse}
         onSelectLesson={(id) => resetSession(id)}
         onStartReview={() => resetSession('__review__')}
         onStartMix={() => resetSession('__mix__')}
+        onStartFreestyle={() => {
+          stopSpeaking();
+          setOpenMenu('none');
+          setFreestyleOpen(true);
+        }}
       />
 
       <div className="workspace">
@@ -505,19 +538,42 @@ export default function App() {
             {!sidebarOpen && (
               <span
                 className="topbar-lesson-title"
-                title={activeLessonMeta.title}
-                style={{ fontFamily: course.fontFamily }}
+                title={freestyleOpen ? 'Freestyle Indo → 中文' : activeLessonMeta.title}
+                style={freestyleOpen ? undefined : { fontFamily: course.fontFamily }}
               >
-                {activeLessonMeta.title}
+                {freestyleOpen ? 'Freestyle Indo → 中文' : activeLessonMeta.title}
               </span>
             )}
           </div>
 
-          <div className="progress-track" aria-label="Progres">
-            <div className="progress-fill" style={{ width: `${progressPct}%` }} />
-          </div>
+          {freestyleOpen ? (
+            <div className="topbar-freestyle-label" aria-label="Mode Ketik Freestyle">
+              Freestyle · Indo → 中文
+            </div>
+          ) : (
+            <div className="progress-track" aria-label="Progres">
+              <div className="progress-fill" style={{ width: `${progressPct}%` }} />
+            </div>
+          )}
 
           <div className="topbar-right">
+            <button
+              type="button"
+              className={`icon-btn freestyle-trigger-btn ${freestyleOpen ? 'active' : ''}`}
+              onClick={() => {
+                playTap();
+                stopSpeaking();
+                setOpenMenu('none');
+                setFreestyleOpen((v) => !v);
+              }}
+              aria-label={
+                freestyleOpen ? 'Kembali ke latihan' : 'Ketik Freestyle Indo ke Pinyin & Hanzi'
+              }
+              aria-pressed={freestyleOpen}
+              title="Freestyle Indo → Hanzi (Ctrl/⌘ + J)"
+            >
+              <TranslateIcon size={18} />
+            </button>
             <button
               type="button"
               className={`icon-btn search-trigger-btn ${searchOpen ? 'active' : ''}`}
@@ -556,7 +612,7 @@ export default function App() {
         </header>
 
         <main className="main-area">
-          {!lessonDone && (
+          {!freestyleOpen && !lessonDone && (
             <div className="stage-subbar" ref={subbarRef}>
               <div className="subbar-left">
                 {/* Dropdown #1: Deep Material / Sub-Topic */}
@@ -676,7 +732,12 @@ export default function App() {
             </div>
           )}
 
-          {lessonDone ? (
+          {freestyleOpen ? (
+            <FreestyleComposer
+              onPracticeHanzi={handleSelectSearchHanzi}
+              onTranslationChange={setFreestyleTranslation}
+            />
+          ) : lessonDone ? (
             <div className="complete-card">
               <div className="complete-ring">
                 <span>{avgScore}%</span>
@@ -720,8 +781,8 @@ export default function App() {
         onCloseMobile={() => {
           if (window.innerWidth < 960) setRightCanvasOpen(false);
         }}
-        course={course}
-        reference={lessonDone ? undefined : currentQuestion}
+        course={freestyleOpen ? zhCourse : course}
+        reference={freestyleOpen ? freestyleRefQuestion : lessonDone ? undefined : currentQuestion}
       />
 
       <SearchModal

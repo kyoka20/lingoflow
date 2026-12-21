@@ -9,6 +9,7 @@ import {
   RefreshIcon,
   ShuffleIcon,
   SparkleIcon,
+  TranslateIcon,
 } from './Icons';
 import { playTap } from '../utils/sfx';
 
@@ -20,12 +21,14 @@ interface SidebarProps {
   onCloseMobile: () => void;
   activeCourse: Course;
   activeLessonId: string;
+  freestyleActive: boolean;
   progress: ProgressState;
   weakCount: number;
   onSelectCourse: (id: CourseId) => void;
   onSelectLesson: (lessonId: string) => void;
   onStartReview: () => void;
   onStartMix: () => void;
+  onStartFreestyle: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -33,12 +36,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   activeCourse,
   activeLessonId,
+  freestyleActive,
   progress,
   weakCount,
   onSelectCourse,
   onSelectLesson,
   onStartReview,
   onStartMix,
+  onStartFreestyle,
 }) => {
   const [courseMenuOpen, setCourseMenuOpen] = useState(false);
   const [collapsedUnits, setCollapsedUnits] = useState<Record<string, boolean>>({});
@@ -193,7 +198,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="quick-modes">
             <button
               type="button"
-              className={`mix-btn ${activeLessonId === '__mix__' ? 'active' : ''}`}
+              className={`freestyle-nav-btn ${freestyleActive ? 'active' : ''}`}
+              onClick={() => {
+                playTap();
+                onStartFreestyle();
+                onCloseMobile();
+              }}
+            >
+              <TranslateIcon size={14} />
+              <span>Freestyle Indo → 中文</span>
+            </button>
+
+            <button
+              type="button"
+              className={`mix-btn ${!freestyleActive && activeLessonId === '__mix__' ? 'active' : ''}`}
               onClick={() => {
                 playTap();
                 onStartMix();
@@ -207,7 +225,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {weakCount > 0 && (
               <button
                 type="button"
-                className={`review-btn ${activeLessonId === '__review__' ? 'active' : ''}`}
+                className={`review-btn ${!freestyleActive && activeLessonId === '__review__' ? 'active' : ''}`}
                 onClick={() => {
                   playTap();
                   onStartReview();
@@ -256,7 +274,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {!isCollapsed && (
                     <div id={listId} className="lesson-list">
                       {visibleLessons.map((lesson) => {
-                        const isActive = lesson.id === activeLessonId;
+                        const isActive = !freestyleActive && lesson.id === activeLessonId;
                         const best = progress.completedLessons[lesson.id];
                         const done = typeof best === 'number';
                         return (
