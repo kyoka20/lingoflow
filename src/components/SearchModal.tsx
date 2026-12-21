@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CourseId } from '../types';
 import { COURSES } from '../data/curriculum';
 import { HANZI_DICT } from '../data/hanziDict';
+import { HANZI_INSIGHTS } from '../data/hanziInsights';
 import { CloseIcon, PenIcon, SearchIcon, SparkleIcon } from './Icons';
 import { playTap } from '../utils/sfx';
 
@@ -22,6 +23,7 @@ interface SearchEntry {
   questionId?: string;
   questionType?: string;
   haystack: string;
+  words: string[];
   normTarget: string;
   normReading: string;
   normReadingCompact: string;
@@ -44,7 +46,17 @@ const FILTER_OPTIONS: { id: SearchFilter; label: string }[] = [
   { id: 'ko', label: 'Korea' },
 ];
 
-const QUICK_SUGGESTIONS = ['you punya', 'ni hao', 'xie xie', 'present perfect', 'slang'];
+const QUICK_SUGGESTIONS = ['dia ta', 'you punya', 'ni kamu', 'wo saya', 'present perfect'];
+
+const CORE_HANZI_FALLBACK: Record<string, { pinyin: string; meaning: string }> = {
+  你: { pinyin: 'nǐ', meaning: 'Kamu / Anda' },
+  我: { pinyin: 'wǒ', meaning: 'Saya / Aku' },
+  他: { pinyin: 'tā', meaning: 'Dia (laki-laki / umum)' },
+  她: { pinyin: 'tā', meaning: 'Dia (perempuan)' },
+  它: { pinyin: 'tā', meaning: 'Dia / Itu (benda / hewan)' },
+  们: { pinyin: 'men', meaning: 'Akhiran jamak (kami/kalian/mereka)' },
+  有: { pinyin: 'yǒu', meaning: 'Punya / Ada' },
+};
 
 /** Normalize text for tone-insensitive pinyin & Indonesian search */
 function normalizeText(value: string): string {
@@ -62,11 +74,27 @@ function buildSearchIndex(): SearchEntry[] {
   const zhCourse = COURSES.find((c) => c.id === 'zh');
   const zhFont = zhCourse?.fontFamily || '"Noto Sans SC", sans-serif';
 
-  // 1. Index every Hanzi character from HANZI_DICT for instant writing practice
+  // 1. Merge HANZI_DICT + HANZI_INSIGHTS + core pronoun fallbacks for complete Hanzi writing search
+  const mergedHanzi = new Map<string, { pinyin: string; meaning: string }>();
   for (const [char, info] of Object.entries(HANZI_DICT)) {
+    mergedHanzi.set(char, { pinyin: info.pinyin, meaning: info.meaning });
+  }
+  for (const [char, info] of Object.entries(HANZI_INSIGHTS)) {
+    if (info.pinyin && info.meaning) {
+      mergedHanzi.set(char, { pinyin: info.pinyin, meaning: info.meaning });
+    }
+  }
+  for (const [char, info] of Object.entries(CORE_HANZI_FALLBACK)) {
+    if (!mergedHanzi.has(char)) {
+      mergedHanzi.set(char, info);
+    }
+  }
+
+  for (const [char, info] of mergedHanzi.entries()) {
     const normReading = normalizeText(info.pinyin);
     const normReadingCompact = normReading.replace(/\s+/g, '');
     const normMeaning = normalizeText(info.meaning);
+    const haystack = `${char.toLowerCase()} ${normReading} ${normReadingCompact} ${normMeaning} tulis hanzi mandarin`;
     entries.push({
       key: `hanzi:${char}`,
       kind: 'hanzi',
@@ -78,7 +106,8 @@ function buildSearchIndex(): SearchEntry[] {
       reading: info.pinyin,
       meaning: info.meaning,
       meta: 'Latihan Tulis Hanzi',
-      haystack: `${char.toLowerCase()} ${normReading} ${normReadingCompact} ${normMeaning} tulis hanzi mandarin`,
+      haystack,
+      words: Array.from(new Set(haystack.split(' ').filter(Boolean))),
       normTarget: char.toLowerCase(),
       normReading,
       normReadingCompact,
@@ -101,6 +130,7 @@ function buildSearchIndex(): SearchEntry[] {
           const normAnswer = normalizeText(q.answer || '');
           const normMnemonic = normalizeText(q.mnemonic || '');
           const normLesson = normalizeText(`${unit.title} ${lesson.title}`);
+          const haystack = `${q.target.toLowerCase()} ${normTarget} ${normReading} ${normReadingCompact} ${normMeaning} ${normAnswer} ${normMnemonic} ${normLesson}`;
           entries.push({
             key: `q:${course.id}:${lesson.id}:${q.id}`,
             kind: 'question',
@@ -115,7 +145,8 @@ function buildSearchIndex(): SearchEntry[] {
             lessonId: lesson.id,
             questionId: q.id,
             questionType: q.type,
-            haystack: `${q.target.toLowerCase()} ${normTarget} ${normReading} ${normReadingCompact} ${normMeaning} ${normAnswer} ${normMnemonic} ${normLesson}`,
+            haystack,
+            words: Array.from(new Set(haystack.split(' ').filter(Boolean))),
             normTarget,
             normReading,
             normReadingCompact,
@@ -131,23 +162,44 @@ function buildSearchIndex(): SearchEntry[] {
 
 const SEARCH_INDEX = buildSearchIndex();
 
+function isCjkToken(tok: string): boolean {
+  return /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(tok);
+}
+
+function tokenMatchesEntry(entry: SearchEntry, tok: string): boolean {
+  if (isCjkToken(tok)) {
+    return entry.target.includes(tok) || entry.haystack.includes(tok);
+  }
+  // Short Latin tokens (e.g. "dia", "ta", "ni", "wo") must match whole word or reading prefix
+  // so "dia" never matches "tidak"/"hadiah" and "ta" never matches "tahu"/"mata"
+  if (tok.length <= 3) {
+    if (entry.words.includes(tok)) return true;
+    if (entry.normReadingCompact === tok) return true;
+    if (tok.length >= 2 && entry.normReading.split(' ').some((w) => w.startsWith(tok))) {
+      return entry.normReading.split(' ').includes(tok);
+    }
+    return false;
+  }
+  return entry.haystack.includes(tok);
+}
+
 function scoreEntry(entry: SearchEntry, queryNorm: string, tokens: string[]): number {
-  let score = entry.kind === 'hanzi' ? 35 : 0;
+  let score = entry.kind === 'hanzi' ? 50 : 0;
   const queryCompact = queryNorm.replace(/\s+/g, '');
 
-  if (entry.normTarget === queryNorm || entry.target.toLowerCase() === queryNorm) score += 200;
-  if (entry.normReading === queryNorm || entry.normReadingCompact === queryCompact) score += 180;
-  if (entry.normMeaning === queryNorm) score += 160;
+  if (entry.normTarget === queryNorm || entry.target.toLowerCase() === queryNorm) score += 220;
+  if (entry.normReading === queryNorm || entry.normReadingCompact === queryCompact) score += 200;
+  if (entry.normMeaning === queryNorm) score += 180;
 
   for (const tok of tokens) {
-    if (entry.normReading === tok || entry.normReadingCompact === tok) score += 90;
-    else if (entry.normReading.split(' ').includes(tok)) score += 65;
+    if (entry.normReading === tok || entry.normReadingCompact === tok) score += 110;
+    else if (entry.normReading.split(' ').includes(tok)) score += 75;
     else if (entry.normReading.startsWith(tok) || entry.normReadingCompact.startsWith(tok)) score += 45;
 
-    if (entry.normMeaning.split(' ').includes(tok)) score += 70;
+    if (entry.normMeaning.split(' ').includes(tok)) score += 90;
     else if (entry.normMeaning.includes(tok)) score += 40;
 
-    if (entry.target.toLowerCase().includes(tok)) score += 50;
+    if (entry.target.toLowerCase().includes(tok)) score += 55;
   }
 
   if (entry.kind === 'question' && entry.questionType === 'writing') {
@@ -190,7 +242,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       // Show a few useful starter Hanzi when empty
       return SEARCH_INDEX.filter((e) =>
         filter === 'all' || filter === 'hanzi'
-          ? e.kind === 'hanzi' && ['有', '你', '好', '我', '是', '不', '去', '来'].includes(e.target)
+          ? e.kind === 'hanzi' && ['我', '你', '他', '她', '它', '有', '好', '是', '不', '去'].includes(e.target)
           : e.courseId === filter
       ).slice(0, 10);
     }
@@ -202,7 +254,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({
       if (filter === 'hanzi' && entry.kind !== 'hanzi') continue;
       if (filter !== 'all' && filter !== 'hanzi' && entry.courseId !== filter) continue;
 
-      const allMatch = tokens.every((tok) => entry.haystack.includes(tok));
+      const allMatch = tokens.every((tok) => tokenMatchesEntry(entry, tok));
       if (!allMatch) continue;
 
       matched.push({ entry, score: scoreEntry(entry, queryNorm, tokens) });

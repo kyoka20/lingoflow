@@ -2878,15 +2878,13 @@ body.is-drawing * {
 .search-filters {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 9px 14px;
-  overflow-x: auto;
+  padding: 10px 14px;
+  overflow: visible;
   border-bottom: 1px solid #f1f5f9;
-  scrollbar-width: none;
-}
-
-.search-filters::-webkit-scrollbar {
-  display: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .search-filter-chip {
@@ -2899,7 +2897,10 @@ body.is-drawing * {
   font-weight: 600;
   white-space: nowrap;
   flex-shrink: 0;
-  transition: all 0.14s ease;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 
 .search-filter-chip:hover {
@@ -2920,6 +2921,8 @@ body.is-drawing * {
   flex-wrap: wrap;
   gap: 6px;
   padding: 9px 14px 4px;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .search-hint-label {
@@ -2929,12 +2932,15 @@ body.is-drawing * {
 }
 
 .search-suggestion-chip {
-  padding: 3px 9px;
+  padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface-soft);
   color: var(--text);
   font-size: 11.5px;
   font-weight: 600;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
 }
 
 .search-suggestion-chip:hover {
@@ -2945,6 +2951,8 @@ body.is-drawing * {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 8px;
   display: flex;
   flex-direction: column;
