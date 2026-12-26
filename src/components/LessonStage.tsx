@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Course, Question, Stroke } from '../types';
 import { GLYPH_READINGS } from '../data/curriculum';
+import { HANZI_DICT } from '../data/hanziDict';
+import { HANZI_INSIGHTS } from '../data/hanziInsights';
 import { WritingCanvas, WritingGridMode } from './WritingCanvas';
 import { StrokeAnimator, isHanziChar } from './StrokeAnimator';
 import { HanziInsightModal } from './HanziInsightModal';
@@ -44,6 +46,35 @@ function getTargetSizeClass(text: string): TargetSizeClass {
   if (len <= 10) return 'target-lg';
   if (len <= 28) return 'target-md';
   return 'target-sm';
+}
+
+function getHanziShortMeta(ch: string): { pinyin: string; meaning: string } | null {
+  const insight = HANZI_INSIGHTS[ch];
+  if (insight) {
+    return { pinyin: insight.pinyin, meaning: insight.meaning.split('/')[0].trim() };
+  }
+  const dict = HANZI_DICT[ch];
+  if (dict) {
+    return { pinyin: dict.pinyin.split('/')[0].trim(), meaning: dict.meaning.split('/')[0].trim() };
+  }
+  const reading = GLYPH_READINGS[ch];
+  if (reading) {
+    return { pinyin: reading, meaning: '' };
+  }
+  return null;
+}
+
+function getReadingForText(text: string): string | undefined {
+  if (GLYPH_READINGS[text]) return GLYPH_READINGS[text];
+  const chars = Array.from(text).filter((c) => isHanziChar(c));
+  if (chars.length === 0 || chars.length !== Array.from(text.trim()).length) return undefined;
+  const parts: string[] = [];
+  for (const ch of chars) {
+    const meta = getHanziShortMeta(ch);
+    if (!meta?.pinyin) return undefined;
+    parts.push(meta.pinyin);
+  }
+  return parts.join(' ');
 }
 
 function getTaskLabel(courseId: string, question: Question): string {
@@ -310,8 +341,43 @@ export const LessonStage: React.FC<LessonStageProps> = ({
     });
   };
 
+  const renderHanziBreakdown = (compact = false) => {
+    if (!hasHanzi || hanziChars.length < 2) return null;
+    const uniqueChars = Array.from(new Set(hanziChars)).slice(0, 6);
+    const items = uniqueChars
+      .map((ch) => ({ ch, meta: getHanziShortMeta(ch) }))
+      .filter((item): item is { ch: string; meta: { pinyin: string; meaning: string } } => Boolean(item.meta));
+    if (items.length < 2) return null;
+
+    return (
+      <div className={`hanzi-breakdown-strip ${compact ? 'is-compact' : ''}`} aria-label="Bedah per huruf Hanzi">
+        {items.map(({ ch, meta }) => (
+          <button
+            key={ch}
+            type="button"
+            className="hanzi-chip-pill"
+            onClick={() => openHanziInsight(false)}
+            title={`Lihat detail ${ch}`}
+          >
+            <span className="hanzi-chip-char" style={{ fontFamily: course.fontFamily }}>
+              {ch}
+            </span>
+            <span className="hanzi-chip-meta">
+              <span className="hanzi-chip-py">{meta.pinyin}</span>
+              {meta.meaning && <span className="hanzi-chip-mean">{meta.meaning}</span>}
+            </span>
+          </button>
+        ))}
+      </div>
+    );
+  };
+
   const renderExplanationCard = () => {
-    if (status === 'idle' || !question.mnemonic) return null;
+    if (status === 'idle') return null;
+    const showRevealHeader = !isWriting && Boolean(question.reading || question.tone || question.type === 'listening');
+    const breakdown = !isWriting ? renderHanziBreakdown(true) : null;
+    if (!question.mnemonic && !showRevealHeader && !breakdown) return null;
+
     return (
       <div
         className={`explanation-card ${status === 'correct' ? 'is-ok' : 'is-err'}`}
@@ -320,7 +386,32 @@ export const LessonStage: React.FC<LessonStageProps> = ({
         <div className="explanation-label">
           {status === 'correct' ? 'Catatan & Pola' : 'Penjelasan'}
         </div>
-        <div className="explanation-text">{question.mnemonic}</div>
+        {showRevealHeader && (
+          <div className="explanation-reveal">
+            {hasHanzi ? (
+              <button
+                type="button"
+                className="explanation-target clickable-hanzi"
+                style={{ fontFamily: course.fontFamily }}
+                onClick={() => openHanziInsight(false)}
+                title="Bedah Hanzi"
+              >
+                {question.target}
+              </button>
+            ) : (
+              <span className="explanation-target" style={{ fontFamily: course.fontFamily }}>
+                {question.target}
+              </span>
+            )}
+            {question.reading && <span className="explanation-pinyin">{question.reading}</span>}
+            {question.tone && <span className="explanation-tone">{question.tone}</span>}
+            {question.type === 'listening' && question.meaning && (
+              <span className="explanation-meaning">· {question.meaning}</span>
+            )}
+          </div>
+        )}
+        {question.mnemonic && <div className="explanation-text">{question.mnemonic}</div>}
+        {breakdown}
       </div>
     );
   };
@@ -422,6 +513,8 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                 )}
               </div>
             </div>
+
+            {renderHanziBreakdown(true)}
 
             {status === 'idle' && hintLevel >= 1 && question.mnemonic && (
               <div className="hint-tray compact">
@@ -603,7 +696,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                   const isWrongSelected = status === 'wrong' && isSelected && opt !== question.answer;
                   const isEliminated = status === 'idle' && eliminatedOptions.has(opt);
                   const isLongOpt = Array.from(opt.trim()).length > 16 || /\s/.test(opt.trim());
-                  const optReading = GLYPH_READINGS[opt];
+                  const optReading = getReadingForText(opt);
                   const showOptReading = Boolean(optReading) && (hintLevel >= 3 || status !== 'idle');
 
                   return (
@@ -667,7 +760,7 @@ export const LessonStage: React.FC<LessonStageProps> = ({
                   {question.tiles.map((tile, idx) => {
                     const used = builtIndices.includes(idx);
                     const isHintNext = idx === nextBuilderHintIdx && status === 'idle';
-                    const tileReading = GLYPH_READINGS[tile];
+                    const tileReading = getReadingForText(tile);
                     const showTileReading = Boolean(tileReading) && (hintLevel >= 1 || status !== 'idle');
 
                     return (

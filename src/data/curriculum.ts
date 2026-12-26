@@ -3,6 +3,7 @@ import { ZH_UNIT_ADDITIONS, ZH_EXTRA_UNITS } from './courses/zhExtra';
 import { ZH_DUO_A1_UNITS } from './courses/zhDuolingoA1';
 import { ZH_DUO_A2_UNITS } from './courses/zhDuolingoA2';
 import { ZH_PRO_UNITS } from './courses/zhProPatterns';
+import { ZH_WORK_LIFE_UNITS } from './courses/zhWorkLife';
 import { EN_UNIT_ADDITIONS, EN_EXTRA_UNITS } from './courses/enExtra';
 import { EN_GRAMMAR_CORE_UNITS } from './courses/enGrammarCore';
 import { EN_GRAMMAR_PRO_UNITS } from './courses/enGrammarPro';
@@ -579,6 +580,7 @@ const ZH_ALL_EXTRA_UNITS: Unit[] = [
   ...ZH_EXTRA_UNITS.filter((u) => u.id !== 'zh-slang-u7'),
   ...ZH_DUO_A1_UNITS,
   ...ZH_DUO_A2_UNITS,
+  ...ZH_WORK_LIFE_UNITS,
   ...ZH_PRO_UNITS.filter((u) => u.id === 'zh-pro-chengyu'),
   ...ZH_EXTRA_UNITS.filter((u) => u.id === 'zh-slang-u7'),
   ...ZH_PRO_UNITS.filter((u) => u.id !== 'zh-pro-chengyu'),
