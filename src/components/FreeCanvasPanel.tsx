@@ -22,6 +22,24 @@ interface FreeCanvasPanelProps {
 }
 
 const INK_COLORS = ['#0f172a', '#2563eb', '#e11d48'];
+const FREE_TRACE_KEY = 'lingoflow_free_trace';
+
+function loadFreeTrace(): boolean {
+  try {
+    const v = localStorage.getItem(FREE_TRACE_KEY);
+    return v === null ? true : v === '1';
+  } catch {
+    return true;
+  }
+}
+
+function saveFreeTrace(enabled: boolean): void {
+  try {
+    localStorage.setItem(FREE_TRACE_KEY, enabled ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 /**
  * Right Side Panel: Free-draw scratchpad canvas with an Interactive Pop-Out
@@ -43,7 +61,7 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [gpen, setGpen] = useState<boolean>(loadGpen);
   const [penSize, setPenSize] = useState<number>(loadPenSize);
-  const [traceEnabled, setTraceEnabled] = useState<boolean>(true);
+  const [traceEnabled, setTraceEnabled] = useState<boolean>(loadFreeTrace);
   const [animateStroke, setAnimateStroke] = useState<boolean>(false);
   const [selectedCharIdx, setSelectedCharIdx] = useState<number>(0);
 
@@ -381,7 +399,11 @@ export const FreeCanvasPanel: React.FC<FreeCanvasPanelProps> = ({
               className={`tool-icon-btn ${traceEnabled ? 'active' : ''}`}
               onClick={() => {
                 playTap();
-                setTraceEnabled((v) => !v);
+                setTraceEnabled((v) => {
+                  const next = !v;
+                  saveFreeTrace(next);
+                  return next;
+                });
               }}
               aria-label="Jiplak huruf"
               aria-pressed={traceEnabled}

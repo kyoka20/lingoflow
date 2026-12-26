@@ -7,6 +7,25 @@ import { playTap } from '../utils/sfx';
 
 export type WritingGridMode = 1 | 6 | 9;
 
+const SHOW_GUIDE_KEY = 'lingoflow_show_guide';
+
+function loadShowGuide(): boolean {
+  try {
+    const v = localStorage.getItem(SHOW_GUIDE_KEY);
+    return v === null ? true : v === '1';
+  } catch {
+    return true;
+  }
+}
+
+function saveShowGuide(enabled: boolean): void {
+  try {
+    localStorage.setItem(SHOW_GUIDE_KEY, enabled ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
+}
+
 interface WritingCanvasProps {
   target: string;
   fontFamily: string;
@@ -236,7 +255,7 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [cellSize, setCellSize] = useState<number>(110);
-  const [showGhost, setShowGhost] = useState<boolean>(true);
+  const [showGhost, setShowGhost] = useState<boolean>(loadShowGuide);
   const [gpen, setGpen] = useState<boolean>(loadGpen);
   const [penSize, setPenSize] = useState<number>(loadPenSize);
   const [activeCell, setActiveCell] = useState<number>(0);
@@ -382,9 +401,14 @@ export const WritingCanvas: React.FC<WritingCanvasProps> = ({
           className={`tool-icon-btn ${showGhost ? 'active' : ''}`}
           onClick={() => {
             playTap();
-            setShowGhost((v) => !v);
+            setShowGhost((v) => {
+              const next = !v;
+              saveShowGuide(next);
+              return next;
+            });
           }}
           aria-label="Panduan"
+          aria-pressed={showGhost}
           title="Panduan"
         >
           <EyeIcon off={!showGhost} />
